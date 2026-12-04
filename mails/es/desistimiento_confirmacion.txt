@@ -1,8 +1,8 @@
-Confirmación de solicitud de desistimiento — {shop_name}
+Hemos recibido tu solicitud de desistimiento — {shop_name}
 
 Hola {nombre},
 
-Hemos recibido correctamente tu solicitud de desistimiento para el pedido {referencia}, registrada el {fecha}.
+Confirmamos que hemos recibido tu solicitud de desistimiento del pedido {referencia} el {fecha}.
 
 Número de solicitud: #JOSRA-{id_desistimiento}
 Pedido: {referencia}
@@ -11,10 +11,14 @@ Fecha y hora: {fecha}
 Gastos de devolución: {gastos_devolucion}
 Dirección de devolución: {direccion_devolucion}
 
-Este mensaje constituye el acuse de recibo de tu solicitud de desistimiento según el artículo 11 bis de la Directiva (UE) 2023/2673.
+Productos:
+{productos_txt}
+Este correo, junto con el PDF adjunto, es el acuse de recibo de tu desistimiento en soporte duradero (art. 11 bis de la Directiva 2011/83/UE, introducido por la Directiva (UE) 2023/2673). Guárdalo como justificante.
 
-Nuestro equipo se pondrá en contacto contigo para indicarte los pasos a seguir.
+Tienes 14 días desde hoy para enviarnos los productos. Te devolveremos el dinero, como máximo, en 14 días desde hoy y con el mismo medio de pago; podemos esperar a recibir los productos o la prueba de su envío.
 
-Conserva este email como justificante de tu solicitud.
+Mientras no la tramitemos, puedes cancelar la solicitud desde este enlace:
+
+{enlace_seguimiento}
 
 {shop_name}

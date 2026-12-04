@@ -1,7 +1,13 @@
 <?php
 /**
- * Controlador front: gestiona el formulario de desistimiento (2 pasos)
- * y la confirmación. Compatible PS 1.7 / 8 / 9.
+ * Controlador front: solicitud de desistimiento en dos pasos.
+ *
+ * Paso 1 (formulario): datos del cliente, pedido y motivo.
+ * Paso 2 (productos):  qué productos y cuántas unidades devuelve, fotos
+ *                      opcionales y botón "Confirmar desistimiento".
+ * Después: acuse de recibo y, si está activa, oferta de saldo o cambio.
+ *
+ * Compatible PS 1.7 / 8 / 9.
  */
 
 if (!defined('_PS_VERSION_')) {
@@ -16,14 +22,12 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
     {
         parent::initContent();
 
-        $action = Tools::getValue('action', 'formulario');
-
-        switch ($action) {
+        switch (Tools::getValue('action', 'formulario')) {
             case 'enviar':
-                $this->procesarDesistimiento();
+                $this->procesarPaso1();
                 break;
-            case 'confirmar':
-                $this->mostrarConfirmacion();
+            case 'confirmar_envio':
+                $this->procesarPaso2();
                 break;
             case 'retencion':
                 $this->procesarRetencion();
@@ -34,250 +38,360 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
         }
     }
 
+    private function t($texto)
+    {
+        return $this->module->l($texto, 'desistir');
+    }
+
     /* =========================================================
-     *  PASO 1: Formulario
+     *  PASO 1: formulario
      * ========================================================= */
 
-    private function mostrarFormulario()
+    private function mostrarFormulario(array $valores = [])
     {
-        $dias = (int) Configuration::get('JOSRA_DESIST_DIAS') ?: 14;
-        $retencion = (int) Configuration::get('JOSRA_DESIST_RETENCION');
-        $bonoPct = (int) Configuration::get('JOSRA_DESIST_BONO_PORCENT');
+        $idLang = (int) $this->context->language->id;
+        $dias = max(14, (int) Configuration::get('JOSRA_DESIST_DIAS'));
 
-        // Datos del cliente logueado (si existe)
-        $nombre = '';
-        $email  = '';
+        $nombre = isset($valores['nombre']) ? $valores['nombre'] : '';
+        $email = isset($valores['email']) ? $valores['email'] : '';
         $pedidos = [];
 
         if ($this->context->customer->isLogged()) {
-            $nombre = $this->context->customer->firstname . ' ' . $this->context->customer->lastname;
-            $email  = $this->context->customer->email;
-            $pedidosRaw = $this->getPedidosCliente($this->context->customer->id, $dias);
-            // Formatear precio en PHP para no depender de helpers Smarty
-            foreach ($pedidosRaw as &$p) {
-                $p['precio_formateado'] = number_format((float)$p['total_paid_tax_incl'], 2, ',', '.') . ' ' . $this->context->currency->sign;
+            if ($nombre === '') {
+                $nombre = $this->context->customer->firstname . ' ' . $this->context->customer->lastname;
             }
-            unset($p);
-            $pedidos = $pedidosRaw;
+            if ($email === '') {
+                $email = $this->context->customer->email;
+            }
+            $pedidos = $this->getPedidosCliente((int) $this->context->customer->id);
         }
 
-        $idLang = (int) $this->context->language->id;
-        $motivos = $this->module->getMotivos($idLang);
-        $motivoOtroObligatorio = (bool) Configuration::get('JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO');
-        $direccionDevolucion = Configuration::get('JOSRA_DESIST_DIRECCION_DEVOLUCION');
-        $gastosDevolucion = Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') ?: 'cliente';
-        $politicaTexto = Configuration::get('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang);
-        $politicaUrl = Configuration::get('JOSRA_DESIST_POLITICA_URL');
+        $referencia = isset($valores['referencia']) ? $valores['referencia'] : (string) Tools::getValue('josra_referencia', '');
 
         $this->context->smarty->assign([
             'josra_dias'                    => $dias,
-            'josra_retencion'               => $retencion,
-            'josra_bono_pct'                => $bonoPct,
             'josra_nombre'                  => $nombre,
             'josra_email'                   => $email,
+            'josra_referencia'              => $referencia,
+            'josra_motivo_sel'              => isset($valores['motivo']) ? $valores['motivo'] : '',
+            'josra_comentario'              => isset($valores['comentario']) ? $valores['comentario'] : '',
             'josra_pedidos'                 => $pedidos,
-            'josra_motivos'                 => $motivos,
-            'josra_motivo_otro_obligatorio' => $motivoOtroObligatorio,
-            'josra_direccion_devolucion'    => $direccionDevolucion,
-            'josra_gastos_devolucion'       => $gastosDevolucion,
-            'josra_politica_texto'          => $politicaTexto,
-            'josra_politica_url'            => $politicaUrl,
-            'josra_action_url'  => $this->context->link->getModuleLink(
-                'josradesistimiento', 'desistir', [], true
-            ),
-            'josra_token'       => Tools::getToken(false),
+            'josra_motivos'                 => $this->module->getMotivos($idLang),
+            'josra_motivo_otro_obligatorio' => (bool) Configuration::get('JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO'),
+            'josra_direccion_devolucion'    => Configuration::get('JOSRA_DESIST_DIRECCION_DEVOLUCION'),
+            'josra_gastos_devolucion'       => Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') ?: 'cliente',
+            'josra_politica_texto'          => Configuration::get('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang),
+            'josra_politica_url'            => Configuration::get('JOSRA_DESIST_POLITICA_URL'),
+            'josra_action_url'              => $this->context->link->getModuleLink('josradesistimiento', 'desistir', [], true),
+            'josra_url_seguimiento'         => $this->context->link->getModuleLink('josradesistimiento', 'seguimiento', [], true),
+            'josra_token'                   => Tools::getToken(false),
         ]);
 
         $this->setTemplate('module:josradesistimiento/views/templates/front/formulario.tpl');
     }
 
-    /* =========================================================
-     *  PASO 2: Procesar solicitud
-     * ========================================================= */
-
-    private function procesarDesistimiento()
+    /**
+     * Lee y valida los datos del paso 1 (llegan también ocultos en el paso 2).
+     *
+     * @return array [$valores, $errores, $order]
+     */
+    private function validarDatos()
     {
-        // Validación token CSRF
-        if (!Tools::getToken(false) || Tools::getValue('token') !== Tools::getToken(false)) {
-            $this->mostrarError($this->module->l('Token de seguridad inválido. Recargue la página.'));
-            return;
-        }
+        $valores = [
+            'nombre'     => trim((string) Tools::getValue('josra_nombre', '')),
+            'email'      => trim((string) Tools::getValue('josra_email', '')),
+            'referencia' => trim((string) Tools::getValue('josra_referencia', '')),
+            'motivo'     => (string) Tools::getValue('josra_motivo', ''),
+            'comentario' => trim((string) Tools::getValue('josra_comentario', '')),
+        ];
+        $valores['nombre'] = Tools::substr(strip_tags($valores['nombre']), 0, 150);
+        $valores['comentario'] = Tools::substr(strip_tags($valores['comentario']), 0, 1000);
 
-        $nombre     = pSQL(Tools::getValue('josra_nombre', ''));
-        $email      = Tools::getValue('josra_email', '');
-        $referencia = pSQL(Tools::getValue('josra_referencia', ''));
-        $motivo     = pSQL(Tools::getValue('josra_motivo', ''));
-        $comentario = pSQL(Tools::getValue('josra_comentario', ''));
-
-        // Validaciones básicas
         $errores = [];
+        if (!Tools::getToken(false) || Tools::getValue('token') !== Tools::getToken(false)) {
+            $errores[] = $this->t('La página ha caducado por seguridad. Vuelve a enviar el formulario.');
+        }
+        if (Tools::strlen($valores['nombre']) < 2) {
+            $errores[] = $this->t('El nombre es obligatorio.');
+        }
+        if (!Validate::isEmail($valores['email'])) {
+            $errores[] = $this->t('El email no es válido.');
+        }
+        if ($valores['referencia'] === '') {
+            $errores[] = $this->t('La referencia del pedido es obligatoria.');
+        }
 
-        if (empty($nombre)) {
-            $errores[] = $this->module->l('El nombre es obligatorio.');
-        }
-        if (!Validate::isEmail($email)) {
-            $errores[] = $this->module->l('El email no es válido.');
-        }
-        if (empty($referencia)) {
-            $errores[] = $this->module->l('La referencia del pedido es obligatoria.');
-        }
-        if (empty($motivo)) {
-            $errores[] = $this->module->l('Por favor selecciona un motivo.');
-        } elseif ($motivo === 'otro'
+        $motivos = $this->module->getMotivos((int) $this->context->language->id);
+        if ($valores['motivo'] === '' || !isset($motivos[$valores['motivo']])) {
+            $errores[] = $this->t('Selecciona un motivo.');
+        } elseif ($valores['motivo'] === 'otro'
             && Configuration::get('JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO')
-            && Tools::strlen($comentario) === 0
+            && $valores['comentario'] === ''
         ) {
-            $errores[] = $this->module->l('Por favor detalla el motivo en el campo de comentario.');
+            $errores[] = $this->t('Has elegido "Otro motivo": cuéntanos el motivo en el campo de comentario.');
         }
 
-        // Verificar que el pedido existe y está en plazo
         $order = null;
-        if (!empty($referencia)) {
-            $order = $this->getOrderByReference($referencia);
+        if ($valores['referencia'] !== '' && Validate::isEmail($valores['email'])) {
+            $order = $this->getOrderByReferenceAndEmail($valores['referencia'], $valores['email']);
             if (!$order) {
-                $errores[] = $this->module->l('No encontramos ningún pedido con esa referencia.');
+                // Mismo mensaje exista o no el pedido: no revelamos pedidos de otros
+                $errores[] = $this->t('No encontramos ningún pedido con esa referencia y ese email. Revisa que sean los del correo de confirmación del pedido.');
             } else {
-                // Filtros y exenciones: transportista, estado de pedido, B2B
                 $elegibilidad = $this->module->esPedidoElegible($order);
                 if (!$elegibilidad['elegible']) {
                     $errores[] = $elegibilidad['motivo'];
-                } else {
-                    // Plazo: usa el plazo por producto (exclusiones/ampliaciones), null = sin derecho
-                    $dias = $this->module->getDiasParaPedido($order);
-                    if ($dias === null) {
-                        $errores[] = $this->module->l('Los productos de este pedido no tienen derecho de desistimiento.');
-                    } elseif (!$this->estaEnPlazo($order, $dias)) {
-                        $errores[] = $this->module->l(
-                            'El plazo de desistimiento de ' . $dias . ' días desde la entrega ha expirado para este pedido.'
-                        );
-                    }
-                }
-                // Verificar que el email coincide con el del pedido
-                $customerEmail = (new Customer($order->id_customer))->email;
-                if (strtolower($email) !== strtolower($customerEmail) && !empty($customerEmail)) {
-                    $errores[] = $this->module->l('El email no coincide con el registrado en el pedido.');
+                    $order = null;
+                } elseif ($this->module->getUnidadesDisponibles($order) === 0) {
+                    $errores[] = $this->motivoSinUnidades($order);
+                    $order = null;
                 }
             }
         }
 
-        // Verificar duplicados
-        if (empty($errores) && $this->yaExisteSolicitud($referencia)) {
-            $errores[] = $this->module->l('Ya existe una solicitud de desistimiento para este pedido.');
+        return [$valores, $errores, $order];
+    }
+
+    /** Explica por qué no queda nada que devolver en un pedido */
+    private function motivoSinUnidades(Order $order)
+    {
+        $motivos = [];
+        foreach ($this->module->getLineasPedido($order) as $l) {
+            if ($l['motivo_bloqueo'] !== '') {
+                $motivos[$l['motivo_bloqueo']] = true;
+            }
         }
 
+        return $this->t('En este pedido no queda ningún producto que se pueda devolver.') . ' ' . implode(' ', array_keys($motivos));
+    }
+
+    private function procesarPaso1()
+    {
+        list($valores, $errores, $order) = $this->validarDatos();
         if (!empty($errores)) {
             $this->context->smarty->assign('josra_errores', $errores);
-            $this->mostrarFormulario();
+            $this->mostrarFormulario($valores);
+
             return;
         }
 
-        // Guardar en BD
-        $token      = md5(uniqid(rand(), true));
-        $idOrder    = $order ? (int) $order->id : 0;
-        $idCustomer = $order ? (int) $order->id_customer : 0;
+        $this->mostrarProductos($valores, $order);
+    }
 
-        // Plazo (SLA) para completar la gestión de la solicitud (recepción + reembolso):
-        // 14 días naturales desde que se registra la solicitud, usado por la tarea cron
-        // para expirar solicitudes olvidadas y enviar recordatorios.
-        $fechaLimite = date('Y-m-d H:i:s', strtotime('+14 days'));
+    /* =========================================================
+     *  PASO 2: productos, fotos y confirmación
+     * ========================================================= */
 
-        Db::getInstance()->insert('josra_desistimiento', [
-            'id_order'        => $idOrder,
-            'id_customer'     => $idCustomer,
-            'reference'       => $referencia,
-            'nombre'          => $nombre,
-            'email'           => pSQL($email),
-            'motivo'          => $motivo,
-            'comentario'      => $comentario,
-            'estado'          => 'pendiente',
-            'ip'              => pSQL(Tools::getRemoteAddr()),
-            'fecha_solicitud' => date('Y-m-d H:i:s'),
-            'fecha_limite'    => $fechaLimite,
-            'token'           => $token,
-        ]);
-
-        $idDesistimiento = (int) Db::getInstance()->Insert_ID();
-
-        // Marcar el pedido como "En desistimiento" en PS
-        if ($order) {
-            $this->module->marcarPedidoEnDesistimiento($order, $idDesistimiento);
+    private function mostrarProductos(array $valores, Order $order, array $seleccion = [])
+    {
+        $lineas = $this->module->getLineasPedido($order);
+        $currency = Currency::getCurrencyInstance((int) $order->id_currency);
+        foreach ($lineas as &$l) {
+            $l['precio_formateado'] = $this->module->formatearPrecio($l['precio_unitario'], $currency);
+            $l['marcada'] = empty($seleccion) ? ($l['disponibles'] > 0) : isset($seleccion[$l['id_order_detail']]);
+            $l['cantidad_sel'] = isset($seleccion[$l['id_order_detail']]) ? (int) $seleccion[$l['id_order_detail']] : $l['disponibles'];
         }
+        unset($l);
 
-        // Enviar emails
-        if (Configuration::get('JOSRA_DESIST_EMAIL')) {
-            $this->enviarEmailConfirmacion($email, $nombre, $referencia, $motivo, $idDesistimiento);
-        }
-
-        $retencion = (int) Configuration::get('JOSRA_DESIST_RETENCION');
-        $bonoPct   = (int) Configuration::get('JOSRA_DESIST_BONO_PORCENT');
-
-        // Textos de retención generados en PHP para evitar problemas con sprintf en Smarty
-        $textoSaldo = 'Saldo en tienda con ' . $bonoPct . '% de bonificación';
-        $descSaldo  = 'En lugar de un reembolso directo, recibe saldo en tienda con un ' . $bonoPct . '% extra. Puedes usarlo cuando quieras, sin caducidad.';
+        $entrega = $this->module->getFechaEntregaPedido($order);
 
         $this->context->smarty->assign([
-            'josra_nombre'           => $nombre,
-            'josra_email'            => $email,
-            'josra_referencia'       => $referencia,
-            'josra_motivo'           => $motivo,
-            'josra_id_desistimiento' => $idDesistimiento,
-            'josra_token_solicitud'  => $token,
-            'josra_retencion'        => $retencion,
+            'josra_valores'       => $valores,
+            'josra_motivo_label'  => $this->module->getMotivoLabel($valores['motivo']),
+            'josra_lineas'        => $lineas,
+            'josra_fecha_entrega' => date('d/m/Y', $entrega['ts']),
+            'josra_entrega_estimada' => $entrega['origen'] === 'pedido',
+            'josra_adjuntos'      => (bool) Configuration::get('JOSRA_DESIST_ADJUNTOS'),
+            'josra_adjuntos_max'  => (int) Configuration::get('JOSRA_DESIST_ADJUNTOS_MAX') ?: 5,
+            'josra_adjuntos_mb'   => (int) Configuration::get('JOSRA_DESIST_ADJUNTOS_MB') ?: 5,
+            'josra_action_url'    => $this->context->link->getModuleLink('josradesistimiento', 'desistir', [], true),
+            'josra_token'         => Tools::getToken(false),
+        ]);
+
+        $this->setTemplate('module:josradesistimiento/views/templates/front/productos.tpl');
+    }
+
+    private function procesarPaso2()
+    {
+        list($valores, $errores, $order) = $this->validarDatos();
+        if (!empty($errores) || !$order) {
+            $this->context->smarty->assign('josra_errores', $errores);
+            $this->mostrarFormulario($valores);
+
+            return;
+        }
+
+        // Productos y unidades elegidos
+        $lineasPedido = $this->module->getLineasPedido($order);
+        $marcadas = (array) Tools::getValue('josra_linea', []);
+        $cantidades = (array) Tools::getValue('josra_cantidad', []);
+        $seleccion = [];
+        $erroresPaso2 = [];
+
+        foreach ($marcadas as $idDetail => $on) {
+            $idDetail = (int) $idDetail;
+            if (!$on || !isset($lineasPedido[$idDetail])) {
+                continue;
+            }
+            $l = $lineasPedido[$idDetail];
+            $cantidad = isset($cantidades[$idDetail]) ? (int) $cantidades[$idDetail] : $l['disponibles'];
+            if ($l['disponibles'] <= 0) {
+                $erroresPaso2[] = sprintf($this->t('"%s": %s'), $l['nombre'], $l['motivo_bloqueo']);
+                continue;
+            }
+            if ($cantidad < 1 || $cantidad > $l['disponibles']) {
+                $erroresPaso2[] = sprintf($this->t('"%s": puedes devolver entre 1 y %d unidades.'), $l['nombre'], $l['disponibles']);
+                continue;
+            }
+            $seleccion[$idDetail] = $cantidad;
+        }
+        if (empty($seleccion) && empty($erroresPaso2)) {
+            $erroresPaso2[] = $this->t('Marca al menos un producto para devolver.');
+        }
+
+        $fotos = $this->module->validarAdjuntos('josra_fotos');
+        $erroresPaso2 = array_merge($erroresPaso2, $fotos['errores']);
+
+        if (!empty($erroresPaso2)) {
+            $this->context->smarty->assign('josra_errores', $erroresPaso2);
+            $this->mostrarProductos($valores, $order, $seleccion);
+
+            return;
+        }
+
+        // ---- Guardar la solicitud ----
+        $token = Tools::passwdGen(32);
+        $ahora = date('Y-m-d H:i:s');
+        $slaReembolso = max(1, (int) Configuration::get('JOSRA_DESIST_SLA_REEMBOLSO') ?: 14);
+
+        $ok = Db::getInstance()->insert('josra_desistimiento', [
+            'id_order'        => (int) $order->id,
+            'id_customer'     => (int) $order->id_customer,
+            'reference'       => pSQL($order->reference),
+            'nombre'          => pSQL($valores['nombre']),
+            'email'           => pSQL($valores['email']),
+            'motivo'          => pSQL(Tools::substr($valores['motivo'], 0, 20)),
+            'comentario'      => pSQL($valores['comentario']),
+            'estado'          => 'pendiente',
+            'ip'              => pSQL(Tools::getRemoteAddr()),
+            'fecha_solicitud' => $ahora,
+            'fecha_limite'    => date('Y-m-d H:i:s', strtotime('+' . $slaReembolso . ' days')),
+            'token'           => pSQL($token),
+        ]);
+        $idDesistimiento = (int) Db::getInstance()->Insert_ID();
+
+        if (!$ok || !$idDesistimiento) {
+            $this->context->smarty->assign('josra_errores', [
+                $this->t('No hemos podido registrar tu solicitud por un error técnico. Inténtalo de nuevo en unos minutos o escríbenos indicando la referencia del pedido.'),
+            ]);
+            $this->mostrarProductos($valores, $order, $seleccion);
+
+            return;
+        }
+
+        foreach ($seleccion as $idDetail => $cantidad) {
+            $l = $lineasPedido[$idDetail];
+            Db::getInstance()->insert('josra_desistimiento_linea', [
+                'id_desistimiento'     => $idDesistimiento,
+                'id_order_detail'      => (int) $idDetail,
+                'id_product'           => (int) $l['id_product'],
+                'id_product_attribute' => (int) $l['id_product_attribute'],
+                'nombre_producto'      => pSQL(Tools::substr($l['nombre'], 0, 255)),
+                'referencia_producto'  => pSQL(Tools::substr($l['referencia'], 0, 64)),
+                'cantidad'             => (int) $cantidad,
+                'precio_unitario'      => (float) $l['precio_unitario'],
+            ]);
+        }
+
+        $numFotos = !empty($fotos['ficheros']) ? $this->module->guardarAdjuntos($idDesistimiento, $fotos['ficheros']) : 0;
+
+        $this->module->addAuditoria($idDesistimiento, sprintf(
+            $this->t('Solicitud registrada por el cliente desde la web (IP %s): %d producto(s), %d foto(s).'),
+            Tools::getRemoteAddr(),
+            count($seleccion),
+            $numFotos
+        ));
+        $this->module->marcarPedidoEnDesistimiento($order, $idDesistimiento);
+
+        if (Configuration::get('JOSRA_DESIST_EMAIL')) {
+            $enviado = $this->module->enviarAcuse($idDesistimiento);
+            $this->module->addAuditoria($idDesistimiento, $enviado
+                ? sprintf($this->t('Acuse de recibo enviado a %s.'), $valores['email'])
+                : sprintf($this->t('No se pudo enviar el acuse de recibo a %s.'), $valores['email']));
+        }
+        $this->module->enviarAvisoComercio($idDesistimiento);
+
+        $this->mostrarConfirmacion($idDesistimiento);
+    }
+
+    private function mostrarConfirmacion($idDesistimiento)
+    {
+        $s = $this->module->getSolicitud($idDesistimiento);
+        $bonoPct = (int) Configuration::get('JOSRA_DESIST_BONO_PORCENT');
+        $fecha = $this->module->formatearFecha($s['fecha_solicitud']);
+
+        $this->context->smarty->assign([
+            'josra_nombre'           => $s['nombre'],
+            'josra_email'            => $s['email'],
+            'josra_referencia'       => $s['reference'],
+            'josra_id_desistimiento' => (int) $s['id_desistimiento'],
+            'josra_token_solicitud'  => $s['token'],
+            'josra_retencion'        => (int) Configuration::get('JOSRA_DESIST_RETENCION'),
             'josra_bono_pct'         => $bonoPct,
-            'josra_texto_saldo'      => $textoSaldo,
-            'josra_desc_saldo'       => $descSaldo,
-            'josra_fecha'            => date('d/m/Y H:i:s'),
-            'josra_msg_recibido'     => 'Hemos recibido correctamente tu solicitud de desistimiento para el pedido ' . $referencia . ' el ' . date('d/m/Y H:i:s') . '.',
-            'josra_msg_email'        => 'Te hemos enviado un email de confirmación a ' . $email . ' con todos los detalles de tu solicitud.',
-            'josra_action_url'       => $this->context->link->getModuleLink(
-                'josradesistimiento', 'desistir', [], true
-            ),
+            'josra_texto_saldo'      => sprintf($this->t('Saldo en tienda con %d%% de bonificación'), $bonoPct),
+            'josra_desc_saldo'       => sprintf($this->t('En lugar del reembolso, recibe saldo en tienda con un %d%% extra.'), $bonoPct),
+            'josra_fecha'            => $fecha,
+            'josra_msg_recibido'     => sprintf($this->t('Hemos recibido tu solicitud de desistimiento del pedido %s el %s.'), $s['reference'], $fecha),
+            'josra_msg_email'        => Configuration::get('JOSRA_DESIST_EMAIL')
+                ? sprintf($this->t('Te hemos enviado el acuse de recibo a %s, con un PDF que puedes guardar como justificante.'), $s['email'])
+                : '',
+            'josra_lineas'           => $this->module->getLineasSolicitud($idDesistimiento),
+            'josra_url_seguimiento'  => $this->module->getEnlaceSeguimiento($s),
+            'josra_url_pdf'          => $this->context->link->getModuleLink('josradesistimiento', 'seguimiento', [
+                'action' => 'pdf', 'id' => (int) $s['id_desistimiento'], 't' => $s['token'],
+            ], true),
+            'josra_action_url'       => $this->context->link->getModuleLink('josradesistimiento', 'desistir', [], true),
         ]);
 
         $this->setTemplate('module:josradesistimiento/views/templates/front/confirmacion.tpl');
     }
 
     /* =========================================================
-     *  PASO 3 (opcional): Retención
+     *  Retención (saldo o cambio)
      * ========================================================= */
 
     private function procesarRetencion()
     {
         $idDesistimiento = (int) Tools::getValue('josra_id_desistimiento');
-        $tokenSolicitud  = pSQL(Tools::getValue('josra_token_solicitud', ''));
-        $opcion          = pSQL(Tools::getValue('josra_opcion_retencion', ''));
+        $tokenSolicitud  = (string) Tools::getValue('josra_token_solicitud', '');
+        $opcion          = (string) Tools::getValue('josra_opcion_retencion', '');
 
-        // Verificar el token de la solicitud
-        $row = Db::getInstance()->getRow(
-            'SELECT * FROM `' . _DB_PREFIX_ . 'josra_desistimiento`
-             WHERE `id_desistimiento` = ' . $idDesistimiento . '
-             AND `token` = \'' . $tokenSolicitud . '\''
-        );
+        $row = $this->module->getSolicitud($idDesistimiento);
+        if (!$row || $tokenSolicitud === '' || !hash_equals((string) $row['token'], $tokenSolicitud)) {
+            $this->mostrarError($this->t('No encontramos la solicitud. Usa el enlace del correo de acuse para consultarla.'));
 
-        if (!$row) {
-            $this->mostrarError($this->module->l('Solicitud no encontrada.'));
             return;
         }
+        if ($row['estado'] !== 'pendiente' || $row['opcion_retencion'] !== '') {
+            Tools::redirect($this->module->getEnlaceSeguimiento($row));
+        }
 
-        $opcionesValidas = ['saldo', 'cambio', 'continuar'];
-        if (!in_array($opcion, $opcionesValidas)) {
+        if (!in_array($opcion, ['saldo', 'cambio', 'continuar'], true)) {
             $opcion = 'continuar';
         }
 
-        // Actualizar la opción elegida y el estado según decisión
-        $nuevoEstado = ($opcion === 'continuar') ? 'pendiente' : 'retenido';
-
         Db::getInstance()->update('josra_desistimiento', [
-            'opcion_retencion' => $opcion,
-            'estado'           => $nuevoEstado,
-            'fecha_procesado'  => ($opcion !== 'continuar') ? date('Y-m-d H:i:s') : null,
-        ], 'id_desistimiento = ' . $idDesistimiento . ' AND token = \'' . $tokenSolicitud . '\'');
+            'opcion_retencion' => pSQL($opcion),
+            'estado'           => $opcion === 'continuar' ? 'pendiente' : 'retenido',
+        ], 'id_desistimiento = ' . $idDesistimiento);
+        $this->module->addAuditoria($idDesistimiento, sprintf($this->t('El cliente elige: %s.'), $this->module->getOpcionRetencionLabel($opcion)));
 
         $this->context->smarty->assign([
-            'josra_opcion'     => $opcion,
-            'josra_referencia' => $row['reference'],
-            'josra_bono_pct'   => (int) Configuration::get('JOSRA_DESIST_BONO_PORCENT'),
-            'josra_nombre'     => $row['nombre'],
+            'josra_opcion'          => $opcion,
+            'josra_referencia'      => $row['reference'],
+            'josra_bono_pct'        => (int) Configuration::get('JOSRA_DESIST_BONO_PORCENT'),
+            'josra_nombre'          => $row['nombre'],
+            'josra_url_seguimiento' => $this->module->getEnlaceSeguimiento($row),
         ]);
 
         $this->setTemplate('module:josradesistimiento/views/templates/front/retencion_ok.tpl');
@@ -293,217 +407,66 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
         $this->setTemplate('module:josradesistimiento/views/templates/front/error.tpl');
     }
 
-    private function getPedidosCliente($idCustomer, $dias)
+    /**
+     * Pedidos del cliente con algún producto que todavía se pueda devolver.
+     */
+    private function getPedidosCliente($idCustomer)
     {
-        $estadosExcluidos = $this->getEstadosExcluidos();
-        $excluir = implode(',', array_map('intval', $estadosExcluidos));
-        $fechaLimite = date('Y-m-d H:i:s', strtotime('-60 days'));
+        $maxDias = max(14, (int) Configuration::get('JOSRA_DESIST_DIAS'));
+        $ampliado = (int) Db::getInstance()->getValue(
+            'SELECT MAX(`dias_ampliados`) FROM `' . _DB_PREFIX_ . 'josra_desistimiento_exclusion` WHERE `modo` = \'ampliar\''
+        );
+        // Margen para pedidos que tardan en enviarse
+        $desde = date('Y-m-d H:i:s', strtotime('-' . (max($maxDias, $ampliado) + 60) . ' days'));
 
         $pedidos = Db::getInstance()->executeS(
-            'SELECT o.`id_order`, o.`reference`, o.`date_add`, o.`total_paid_tax_incl`, o.`current_state`
+            'SELECT o.`id_order`, o.`reference`, o.`date_add`, o.`total_paid_tax_incl`, o.`id_currency`
              FROM `' . _DB_PREFIX_ . 'orders` o
              WHERE o.`id_customer` = ' . (int) $idCustomer . '
-             AND o.`date_add` >= \'' . pSQL($fechaLimite) . '\'
-             AND o.`current_state` NOT IN (' . ($excluir ?: '0') . ')
-             AND o.`reference` NOT IN (
-                 SELECT `reference` FROM `' . _DB_PREFIX_ . 'josra_desistimiento`
-                 WHERE `estado` != \'rechazado\'
-             )
+             AND o.`date_add` >= \'' . pSQL($desde) . '\'
              ORDER BY o.`date_add` DESC
-             LIMIT 20'
+             LIMIT 30'
         );
 
-        if (!$pedidos) {
-            return [];
-        }
-
-        // Filtrar en PHP los que han superado el plazo desde la entrega,
-        // o que no son elegibles por filtros/exenciones configurados
         $resultado = [];
-        foreach ($pedidos as $p) {
+        foreach ($pedidos ?: [] as $p) {
             $order = new Order((int) $p['id_order']);
-
             $elegibilidad = $this->module->esPedidoElegible($order);
-            if (!$elegibilidad['elegible']) {
+            if (!$elegibilidad['elegible'] || $this->module->getUnidadesDisponibles($order) === 0) {
                 continue;
             }
-
-            $diasPedido = $this->module->getDiasParaPedido($order);
-            if ($diasPedido === null) {
-                continue;
-            }
-
-            if ($this->estaEnPlazo($order, $diasPedido)) {
-                $resultado[] = $p;
-            }
+            $p['precio_formateado'] = $this->module->formatearPrecio($p['total_paid_tax_incl'], Currency::getCurrencyInstance((int) $p['id_currency']));
+            $p['fecha'] = date('d/m/Y', strtotime($p['date_add']));
+            $resultado[] = $p;
         }
+
         return $resultado;
     }
 
-    private function getEstadosExcluidos()
+    /**
+     * Pedido por referencia cuyo email (cliente o invitado) coincide.
+     * Varias tiendas pueden repetir referencia entre pedidos de un mismo carrito:
+     * se devuelve el primero que encaja con el email.
+     */
+    private function getOrderByReferenceAndEmail($referencia, $email)
     {
         $rows = Db::getInstance()->executeS(
-            'SELECT os.`id_order_state`
-             FROM `' . _DB_PREFIX_ . 'order_state` os
-             LEFT JOIN `' . _DB_PREFIX_ . 'order_state_lang` osl
-                ON osl.`id_order_state` = os.`id_order_state`
-                AND osl.`id_lang` = ' . (int) Configuration::get('PS_LANG_DEFAULT') . '
-             WHERE os.`deleted` = 1
-             OR osl.`name` LIKE \'%cancelad%\'
-             OR osl.`name` LIKE \'%reembols%\'
-             OR osl.`name` LIKE \'%refund%\'
-             OR osl.`name` LIKE \'%cancel%\'
-             GROUP BY os.`id_order_state`'
+            'SELECT o.`id_order`, c.`email`
+             FROM `' . _DB_PREFIX_ . 'orders` o
+             INNER JOIN `' . _DB_PREFIX_ . 'customer` c ON c.`id_customer` = o.`id_customer`
+             WHERE o.`reference` = \'' . pSQL($referencia) . '\'' .
+            (ctype_digit($referencia) ? ' OR o.`id_order` = ' . (int) $referencia : '') . '
+             ORDER BY o.`id_order` ASC'
         );
-        $ids = [];
-        if ($rows) {
-            foreach ($rows as $row) {
-                $ids[] = (int) $row['id_order_state'];
+        foreach ($rows ?: [] as $r) {
+            if (Tools::strtolower(trim($r['email'])) === Tools::strtolower(trim($email))) {
+                $order = new Order((int) $r['id_order']);
+                if (Validate::isLoadedObject($order)) {
+                    return $order;
+                }
             }
         }
-        return $ids;
-    }
 
-    private function getOrderByReference($referencia)
-    {
-        $idOrder = (int) Db::getInstance()->getValue(
-            'SELECT `id_order` FROM `' . _DB_PREFIX_ . 'orders`
-             WHERE `reference` = \'' . pSQL($referencia) . '\''
-        );
-        if (!$idOrder) {
-            return null;
-        }
-        return new Order($idOrder);
-    }
-
-    private function estaEnPlazo(Order $order, $dias)
-    {
-        $fechaEntrega = $this->getFechaEntrega($order);
-        $plazo = strtotime('+' . (int) $dias . ' days', $fechaEntrega);
-        return time() <= $plazo;
-    }
-
-    /**
-     * Devuelve timestamp de la fecha de entrega.
-     * Usa los flags shipped/delivery de order_state.
-     * Si no hay historial de entrega, usa date_add del pedido como fallback
-     * (el plazo empieza a contar desde entonces en el peor caso para el comercio).
-     */
-    private function getFechaEntrega(Order $order)
-    {
-        // Sin LIMIT — getRow ya devuelve solo la primera fila
-        // Buscamos el primer estado con shipped=1 o delivery=1
-        $sql = 'SELECT oh.`date_add`
-                FROM `' . _DB_PREFIX_ . 'order_history` oh
-                INNER JOIN `' . _DB_PREFIX_ . 'order_state` os
-                   ON os.`id_order_state` = oh.`id_order_state`
-                WHERE oh.`id_order` = ' . (int) $order->id . '
-                AND (os.`shipped` = 1 OR os.`delivery` = 1)
-                ORDER BY oh.`date_add` ASC';
-
-        $row = Db::getInstance()->getRow($sql);
-
-        if ($row && !empty($row['date_add'])) {
-            return strtotime($row['date_add']);
-        }
-
-        // Fallback: usamos la fecha del pedido (conservador para el comercio)
-        return strtotime($order->date_add);
-    }
-
-    private function yaExisteSolicitud($referencia)
-    {
-        $count = (int) Db::getInstance()->getValue(
-            'SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'josra_desistimiento`
-             WHERE `reference` = \'' . pSQL($referencia) . '\'
-             AND `estado` != \'rechazado\''
-        );
-        return $count > 0;
-    }
-
-    private function enviarEmailConfirmacion($email, $nombre, $referencia, $motivo, $idDesistimiento)
-    {
-        $idLang   = (int) $this->context->language->id;
-        $shopName = Configuration::get('PS_SHOP_NAME');
-        $shopUrl  = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__;
-        $fecha    = date('d/m/Y H:i:s');
-
-        $motivos = $this->module->getMotivos($idLang);
-        $motivoLabel = isset($motivos[$motivo]) ? $motivos[$motivo] : $motivo;
-
-        $direccionDevolucion = Configuration::get('JOSRA_DESIST_DIRECCION_DEVOLUCION');
-        $gastosDevolucion = (Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') === 'comercio')
-            ? $this->module->l('A cargo del comercio')
-            : $this->module->l('A cargo del cliente');
-
-        $templateVars = [
-            '{nombre}'               => $nombre,
-            '{email}'                => $email,
-            '{referencia}'           => $referencia,
-            '{motivo}'               => $motivoLabel,
-            '{fecha}'                => $fecha,
-            '{shop_name}'            => $shopName,
-            '{shop_url}'             => $shopUrl,
-            '{id_desistimiento}'     => $idDesistimiento,
-            '{direccion_devolucion}' => $direccionDevolucion ?: $this->module->l('No especificada, se te informará por email.'),
-            '{gastos_devolucion}'    => $gastosDevolucion,
-        ];
-
-        $remitente = Configuration::get('JOSRA_DESIST_EMAIL_REMITENTE');
-        $replyTo   = Configuration::get('JOSRA_DESIST_EMAIL_REPLYTO');
-
-        $fromEmail = ($remitente && Validate::isEmail($remitente)) ? $remitente : null;
-        $fromName  = $fromEmail ? $shopName : null;
-        $replyToEmail = ($replyTo && Validate::isEmail($replyTo)) ? $replyTo : null;
-
-        // Acuse de recibo en PDF (opcional, requiere TCPDF disponible)
-        $fileAttachment = null;
-        $pdfContenido = $this->module->generarPdfAcuseRecibo($idDesistimiento);
-        if ($pdfContenido !== null) {
-            $fileAttachment = [
-                'content' => $pdfContenido,
-                'name'    => 'acuse_desistimiento_' . (int) $idDesistimiento . '.pdf',
-                'mime'    => 'application/pdf',
-            ];
-        }
-
-        Mail::Send(
-            $idLang,
-            'desistimiento_confirmacion',
-            $this->module->l('Confirmación de solicitud de desistimiento — ') . $shopName,
-            $templateVars,
-            $email,
-            $nombre,
-            $fromEmail,
-            $fromName,
-            $fileAttachment,
-            null,
-            _PS_MODULE_DIR_ . $this->module->name . '/mails/',
-            false,
-            null,
-            null,
-            $replyToEmail
-        );
-
-        $emailCopia = Configuration::get('JOSRA_DESIST_EMAIL_COPIA');
-        if ($emailCopia && Validate::isEmail($emailCopia)) {
-            Mail::Send(
-                $idLang,
-                'desistimiento_aviso_comercio',
-                '[DESISTIMIENTO] Ref: ' . $referencia . ' — ' . $shopName,
-                $templateVars,
-                $emailCopia,
-                $shopName,
-                $fromEmail,
-                $fromName,
-                null,
-                null,
-                _PS_MODULE_DIR_ . $this->module->name . '/mails/',
-                false,
-                null,
-                null,
-                $replyToEmail
-            );
-        }
+        return null;
     }
 }

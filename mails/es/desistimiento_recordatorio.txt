@@ -1,14 +1,8 @@
-Recordatorio: tu solicitud de desistimiento está pendiente — {shop_name}
+Desistimientos con el plazo de reembolso a punto de vencer — {shop_name}
 
-Hola {nombre},
+Estas solicitudes deben reembolsarse en 3 días o ya han superado el plazo (art. 13 Directiva 2011/83/UE). Total: {total}.
 
-Te recordamos que tu solicitud de desistimiento para el pedido {referencia} sigue pendiente de completarse.
-
-Número de solicitud: #JOSRA-{id_desistimiento}
-Pedido: {referencia}
-Fecha límite estimada: {fecha_limite}
-
-Si ya has enviado los productos de vuelta, ignora este mensaje; nuestro equipo procesará tu solicitud en breve.
-Si tienes dudas, puedes responder a este email.
+{listado_txt}
+Gestiónalas desde Módulos > Botón de Desistimiento > Configurar. Cada solicitud se avisa una sola vez.
 
 {shop_name}

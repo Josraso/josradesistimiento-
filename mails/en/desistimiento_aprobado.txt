@@ -1,0 +1,17 @@
+Your withdrawal has been approved — {shop_name}
+
+Hello {nombre},
+
+We have approved your withdrawal request #JOSRA-{id_desistimiento} for order {referencia}. You can now send us the products.
+
+Order: {referencia}
+Return shipping costs: {gastos_devolucion}
+Return address: {direccion_devolucion}
+
+Products:
+{productos_txt}
+Please send the products within 14 days of notifying us of your withdrawal. We will refund you as soon as we receive them or proof of shipment.
+
+{enlace_seguimiento}
+
+{shop_name}

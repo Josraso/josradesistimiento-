@@ -1,0 +1,17 @@
+Tu desistimiento está aprobado — {shop_name}
+
+Hola {nombre},
+
+Hemos aprobado tu solicitud de desistimiento #JOSRA-{id_desistimiento} del pedido {referencia}. Ya puedes enviarnos los productos.
+
+Pedido: {referencia}
+Gastos de devolución: {gastos_devolucion}
+Dirección de devolución: {direccion_devolucion}
+
+Productos:
+{productos_txt}
+Envía los productos en un plazo de 14 días desde que nos comunicaste el desistimiento. Te reembolsaremos en cuanto los recibamos o nos envíes la prueba del envío.
+
+{enlace_seguimiento}
+
+{shop_name}

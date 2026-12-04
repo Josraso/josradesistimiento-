@@ -1,9 +1,22 @@
 {**
- * Template: boton.tpl
- * Renderiza el botón de desistimiento en el contexto indicado
- * Cumple Directiva (UE) 2023/2673 — visible, inequívoco, sin barreras
+ * Botón de desistimiento según el contexto (pie, producto, cuenta, pedido).
+ * Directiva (UE) 2023/2673: visible, inequívoco y sin barreras.
  **}
 
+{if $josra_contexto === 'cuenta'}
+  <a class="col-lg-4 col-md-6 col-sm-6 col-xs-12" id="josra-mis-desistimientos" href="{$josra_url_seguimiento|escape:'html':'UTF-8'}">
+    <span class="link-item">
+      <i class="material-icons">undo</i>
+      {l s='Mis desistimientos' mod='josradesistimiento'}
+    </span>
+  </a>
+  <a class="col-lg-4 col-md-6 col-sm-6 col-xs-12" id="josra-desistir-cuenta" href="{$josra_url_desistir|escape:'html':'UTF-8'}">
+    <span class="link-item">
+      <i class="material-icons">assignment_return</i>
+      {$josra_texto_boton|escape:'html':'UTF-8'}
+    </span>
+  </a>
+{else}
 <div class="josra-desistimiento-widget josra-contexto-{$josra_contexto|escape:'html':'UTF-8'}">
 
   {if $josra_contexto === 'footer'}
@@ -22,11 +35,16 @@
 
   {elseif $josra_contexto === 'pedido' && $josra_referencia}
     <div class="josra-pedido-block">
-      <a href="{$josra_url_desistir|escape:'html':'UTF-8'}?josra_referencia={$josra_referencia|urlencode}"
+      <a href="{$josra_url_desistir|escape:'html':'UTF-8'}"
          class="josra-btn-desistir josra-btn-sm"
          style="background-color:{$josra_color_boton|escape:'html':'UTF-8'}">
         {$josra_texto_boton|escape:'html':'UTF-8'}
       </a>
+      {if $josra_tiene_solicitud}
+        <a href="{$josra_url_seguimiento|escape:'html':'UTF-8'}" class="josra-link-seguimiento">
+          {l s='Ver mis solicitudes de desistimiento' mod='josradesistimiento'}
+        </a>
+      {/if}
       <small class="josra-plazo-info">
         {l s='Derecho de desistimiento: %s días desde la entrega.' sprintf=[$josra_dias] mod='josradesistimiento'}
       </small>
@@ -43,15 +61,7 @@
         {l s='%s días para desistir desde la recepción.' sprintf=[$josra_dias] mod='josradesistimiento'}
       </small>
     </div>
-
-  {else}
-    <div class="josra-cuenta-block">
-      <a href="{$josra_url_desistir|escape:'html':'UTF-8'}"
-         class="josra-btn-desistir"
-         style="background-color:{$josra_color_boton|escape:'html':'UTF-8'}">
-        {$josra_texto_boton|escape:'html':'UTF-8'}
-      </a>
-    </div>
   {/if}
 
 </div>
+{/if}

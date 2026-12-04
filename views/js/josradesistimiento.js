@@ -1,71 +1,63 @@
 /**
  * josradesistimiento.js
- * Mejoras UX: validación cliente, feedback visual, autocompletado
+ * Validación en el navegador, aviso de doble envío y ayudas del paso de productos.
+ * El servidor vuelve a validar todo: esto solo evita viajes inútiles.
  */
 
 (function () {
   'use strict';
 
   document.addEventListener('DOMContentLoaded', function () {
-
-    // ---- Formulario principal ----
     var form = document.getElementById('josra-form-desistimiento');
     if (form) {
       initFormulario(form);
     }
 
-    // ---- Formulario retención ----
+    var formProductos = document.getElementById('josra-form-productos');
+    if (formProductos) {
+      initProductos(formProductos);
+    }
+
     var formRetencion = document.getElementById('josra-form-retencion');
     if (formRetencion) {
       initRetencion(formRetencion);
     }
-
   });
 
   /* ============================================================
-     FORMULARIO DE DESISTIMIENTO
+     PASO 1
      ============================================================ */
 
   function initFormulario(form) {
     var btnEnviar = document.getElementById('josra-btn-enviar');
 
     form.addEventListener('submit', function (e) {
-      var valido = validarFormulario(form);
-      if (!valido) {
+      if (!validarFormulario(form)) {
         e.preventDefault();
         return;
       }
-
-      // Feedback visual — evitar doble envío
-      if (btnEnviar) {
-        btnEnviar.disabled = true;
-        var loadingText = btnEnviar.getAttribute('data-loading-text') || 'Enviando…';
-        btnEnviar.textContent = loadingText;
-      }
+      bloquearBoton(btnEnviar);
     });
 
-    // Contador de caracteres para comentario
     var textarea = form.querySelector('#josra_comentario');
     if (textarea) {
       var counter = document.createElement('small');
       counter.className = 'josra-char-counter form-text text-muted';
       textarea.parentNode.appendChild(counter);
 
-      function actualizarContador() {
-        var restantes = 1000 - textarea.value.length;
-        counter.textContent = restantes + ' caracteres restantes';
-      }
-
+      var actualizarContador = function () {
+        counter.textContent = (1000 - textarea.value.length) + ' caracteres restantes';
+      };
       textarea.addEventListener('input', actualizarContador);
       actualizarContador();
     }
   }
 
   function validarFormulario(form) {
-    var errores = [];
+    var errores = 0;
     var nombre = form.querySelector('#josra_nombre');
-    var email  = form.querySelector('#josra_email');
-    var ref    = form.querySelector('#josra_referencia');
+    var email = form.querySelector('#josra_email');
+    var ref = form.querySelector('#josra_referencia');
     var motivo = form.querySelector('#josra_motivo');
     var comentario = form.querySelector('#josra_comentario');
 
@@ -73,22 +65,19 @@
 
     if (nombre && nombre.value.trim().length < 2) {
       marcarError(nombre, 'El nombre es obligatorio.');
-      errores.push('nombre');
+      errores++;
     }
-
-    if (email && !validarEmail(email.value.trim())) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
       marcarError(email, 'Introduce un email válido.');
-      errores.push('email');
+      errores++;
     }
-
     if (ref && ref.value.trim() === '') {
-      marcarError(ref, 'La referencia del pedido es obligatoria.');
-      errores.push('referencia');
+      marcarError(ref, 'Indica el pedido.');
+      errores++;
     }
-
     if (motivo && motivo.value === '') {
-      marcarError(motivo, 'Selecciona un motivo.');
-      errores.push('motivo');
+      marcarError(motivo, 'Elige un motivo.');
+      errores++;
     } else if (
       motivo &&
       motivo.value === 'otro' &&
@@ -96,18 +85,109 @@
       comentario &&
       comentario.value.trim() === ''
     ) {
-      marcarError(comentario, 'Detalla el motivo en el campo de comentario.');
-      errores.push('comentario');
+      marcarError(comentario, 'Has elegido "Otro motivo": cuéntanos el motivo aquí.');
+      errores++;
     }
 
-    if (errores.length > 0) {
-      var primerError = form.querySelector('.josra-field-error');
-      if (primerError) {
-        primerError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    irAlPrimerError(form, errores);
+    return errores === 0;
+  }
+
+  /* ============================================================
+     PASO 2: productos y fotos
+     ============================================================ */
+
+  function initProductos(form) {
+    var btn = document.getElementById('josra-btn-confirmar');
+
+    // Al cambiar las unidades, se marca el producto
+    form.querySelectorAll('.josra-cantidad').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var fila = sel.closest('tr');
+        var check = fila ? fila.querySelector('.josra-check-linea') : null;
+        if (check && !check.disabled) {
+          check.checked = true;
+        }
+      });
+    });
+
+    form.addEventListener('submit', function (e) {
+      limpiarErrores(form);
+      var errores = 0;
+
+      var marcadas = form.querySelectorAll('.josra-check-linea:checked');
+      if (marcadas.length === 0) {
+        var tabla = form.querySelector('.josra-tabla-productos');
+        if (tabla) {
+          marcarError(tabla, 'Marca al menos un producto para devolver.');
+        }
+        errores++;
       }
-    }
 
-    return errores.length === 0;
+      var fotos = form.querySelector('#josra_fotos');
+      if (fotos && fotos.files && fotos.files.length) {
+        var max = parseInt(fotos.getAttribute('data-max'), 10) || 5;
+        var maxMb = parseInt(fotos.getAttribute('data-max-mb'), 10) || 5;
+        if (fotos.files.length > max) {
+          marcarError(fotos, 'Puedes adjuntar como mucho ' + max + ' fotos.');
+          errores++;
+        } else {
+          for (var i = 0; i < fotos.files.length; i++) {
+            if (fotos.files[i].size > maxMb * 1024 * 1024) {
+              marcarError(fotos, 'La foto "' + fotos.files[i].name + '" pesa más de ' + maxMb + ' MB.');
+              errores++;
+              break;
+            }
+          }
+        }
+      }
+
+      if (errores > 0) {
+        e.preventDefault();
+        irAlPrimerError(form, errores);
+        return;
+      }
+      bloquearBoton(btn);
+    });
+  }
+
+  /* ============================================================
+     RETENCIÓN
+     ============================================================ */
+
+  function initRetencion(form) {
+    var btnConfirmar = form.querySelector('button[type="submit"]');
+
+    form.querySelectorAll('input[type="radio"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!btnConfirmar) {
+          return;
+        }
+        if (radio.value === 'continuar') {
+          btnConfirmar.textContent = 'Seguir con el desistimiento';
+        } else if (radio.value === 'saldo') {
+          btnConfirmar.textContent = 'Quiero el saldo en tienda';
+        } else if (radio.value === 'cambio') {
+          btnConfirmar.textContent = 'Quiero el cambio';
+        }
+      });
+    });
+
+    form.addEventListener('submit', function () {
+      bloquearBoton(btnConfirmar, 'Procesando…');
+    });
+  }
+
+  /* ============================================================
+     UTILIDADES
+     ============================================================ */
+
+  function bloquearBoton(btn, texto) {
+    if (!btn) {
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = texto || btn.getAttribute('data-loading-text') || 'Enviando…';
   }
 
   function marcarError(campo, mensaje) {
@@ -118,7 +198,7 @@
     msg.style.fontSize = '12px';
     msg.style.marginTop = '4px';
     msg.textContent = mensaje;
-    campo.parentNode.appendChild(msg);
+    campo.parentNode.insertBefore(msg, campo.nextSibling);
   }
 
   function limpiarErrores(form) {
@@ -131,39 +211,12 @@
     });
   }
 
-  function validarEmail(email) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  }
-
-  /* ============================================================
-     FORMULARIO RETENCIÓN
-     ============================================================ */
-
-  function initRetencion(form) {
-    var radios = form.querySelectorAll('input[type="radio"]');
-    var btnConfirmar = form.querySelector('button[type="submit"]');
-
-    radios.forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        // Actualizar texto del botón según opción
-        if (!btnConfirmar) return;
-
-        if (radio.value === 'continuar') {
-          btnConfirmar.textContent = 'Continuar con el desistimiento';
-        } else if (radio.value === 'saldo') {
-          btnConfirmar.textContent = 'Quiero el saldo en tienda';
-        } else if (radio.value === 'cambio') {
-          btnConfirmar.textContent = 'Gestionar el cambio';
-        }
-      });
-    });
-
-    form.addEventListener('submit', function () {
-      if (btnConfirmar) {
-        btnConfirmar.disabled = true;
-        btnConfirmar.textContent = 'Procesando…';
+  function irAlPrimerError(form, errores) {
+    if (errores > 0) {
+      var primero = form.querySelector('.josra-field-error');
+      if (primero && primero.scrollIntoView) {
+        primero.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    });
+    }
   }
-
 })();

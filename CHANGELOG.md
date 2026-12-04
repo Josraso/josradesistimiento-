@@ -1,0 +1,40 @@
+# Changelog — josradesistimiento
+
+## 1.4.0 — 2026-12-04
+
+**Nuevo**
+- El cliente elige qué productos devuelve y cuántas unidades. Los productos sin derecho de desistimiento o fuera de plazo salen bloqueados y con el motivo, en vez de bloquear todo el pedido. Se pueden hacer varias solicitudes del mismo pedido.
+- El cliente puede adjuntar fotos (por ejemplo, si el producto llegó dañado). Se guardan fuera de la parte pública de la web y se ven en la ficha de la solicitud. Número y tamaño máximo configurables.
+- Página "Mis desistimientos": el cliente con cuenta ve sus solicitudes; el invitado las busca con la referencia del pedido y su email. Puede descargar el acuse en PDF y cancelar la solicitud mientras siga pendiente.
+- Correos al cliente al aprobar, rechazar (con el motivo) y reembolsar, y aviso al comercio cuando el cliente cancela. Plantillas en español e inglés.
+- Fecha real de entrega: en la ficha del pedido se puede corregir el día en que el cliente lo recibió, y el plazo cuenta desde ahí.
+- Plazo de reembolso (14 días desde la solicitud, art. 13). La tarea programada avisa al comercio por correo 3 días antes de que venza y muestra en la configuración sus últimas ejecuciones.
+- Ficha de cada solicitud en el back-office: datos, productos con importes, fotos, acciones, notas internas e historial. La lista usa la tabla nativa de PrestaShop, con filtro por estado y búsqueda.
+- Actualizaciones desde el servidor de josra: panel en la configuración y, en PrestaShop 8.1 o superior, en el gestor de módulos.
+
+**Cambios**
+- Rechazar una solicitud exige indicar el motivo, que se envía al cliente. Al rechazarla o cancelarla, el pedido vuelve al estado que tenía antes de "En desistimiento".
+- La solicitud se cierra como reembolsada al pasar el pedido a los estados que elijas (por defecto "Reembolsado"), en vez de adivinarlo por el nombre del estado.
+- La tarea programada ya no caduca solicitudes: el derecho del cliente no se pierde porque la tienda no responda. Las que se habían marcado como caducadas vuelven a estar pendientes.
+- Las reglas por categoría se aplican a todas las categorías del producto, no solo a la principal. Al añadir una regla se comprueba que el producto, categoría, fabricante o proveedor existe y se muestra su nombre.
+- "Excluir pedidos a nombre de una empresa" exige Empresa y NIF-IVA en la dirección de facturación.
+- El plazo de desistimiento no se puede bajar de 14 días.
+
+**Arreglos**
+- Los transportistas, estados y grupos marcados en "Filtros y exenciones" no se guardaban.
+- El enlace "Desistir" del detalle del pedido fallaba con las URL amigables desactivadas.
+- Los formularios del back-office daban 404 en PrestaShop 8 y 9.
+- Las plantillas de correo estaban duplicadas en dos carpetas.
+
+## 1.3.0 — 2026-06-22
+- "Otro motivo" es una entrada fija y "pedir detalle" funciona siempre.
+- Filtros y exenciones por producto, categoría, fabricante, proveedor, transportista, estado de pedido y clientes B2B.
+- Gestión de solicitudes en el back-office con resumen, acciones, notas e historial.
+- Acuse de recibo en PDF adjunto al correo y tarea programada.
+
+## 1.2.0 — 2026-06-22
+- Configuración legal: quién paga la devolución, dirección de devolución, texto o URL de la política, remitente y Reply-To.
+- Motivos de desistimiento editables por idioma.
+
+## 1.1.0
+- Estado de pedido "En desistimiento" automático y panel de la solicitud en el pedido.

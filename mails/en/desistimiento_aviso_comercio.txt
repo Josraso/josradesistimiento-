@@ -1,0 +1,18 @@
+New withdrawal request — {shop_name}
+
+Request #JOSRA-{id_desistimiento} has been registered.
+
+Order: {referencia}
+Customer: {nombre}
+Email: {email}
+Reason: {motivo}
+Comment: {comentario}
+Date and time: {fecha}
+Attached photos: {fotos}
+Refund before: {fecha_limite}
+
+Products:
+{productos_txt}
+Manage it from Modules > Withdrawal button > Configure. The refund must be made before the date shown (Art. 13 Directive 2011/83/EU).
+
+{shop_name}

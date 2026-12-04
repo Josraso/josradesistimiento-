@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Tu desistimiento está aprobado</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+<div style="background: #f8f9fa; border-radius: 8px; padding: 30px;">
+  <h2 style="color: #2980b9; margin-top: 0;">Tu desistimiento está aprobado</h2>
+  <p>Hola <strong>{nombre}</strong>,</p>
+  <p>Hemos aprobado tu solicitud de desistimiento <strong>#JOSRA-{id_desistimiento}</strong> del pedido <strong>{referencia}</strong>. Ya puedes enviarnos los productos.</p>
+  <div style="background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Pedido:</td><td style="padding: 6px 0;">{referencia}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Gastos de devolución:</td><td style="padding: 6px 0;">{gastos_devolucion}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Dirección de devolución:</td><td style="padding: 6px 0;">{direccion_devolucion}</td></tr>
+    </table>
+  </div>
+  <h4>Productos</h4>
+  {productos_html}
+  <p>Envía los productos en un plazo de 14 días desde que nos comunicaste el desistimiento. Te reembolsaremos en cuanto los recibamos o nos envíes la prueba del envío.</p>
+  <p><a href="{enlace_seguimiento}" style="display: inline-block; background: #2c3e50; color: #fff; padding: 10px 18px; border-radius: 4px; text-decoration: none;">Ver mi solicitud</a></p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+  <p style="font-size: 12px; color: #999;">Correo automático de {shop_name}. Si tienes dudas, responde a este correo.<br><strong>{shop_name}</strong> · {shop_url}</p>
+</div>
+</body>
+</html>

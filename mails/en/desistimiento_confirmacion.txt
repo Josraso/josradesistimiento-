@@ -1,0 +1,24 @@
+We have received your withdrawal request — {shop_name}
+
+Hello {nombre},
+
+We confirm that we received your withdrawal request for order {referencia} on {fecha}.
+
+Request number: #JOSRA-{id_desistimiento}
+Order: {referencia}
+Reason: {motivo}
+Date and time: {fecha}
+Return shipping costs: {gastos_devolucion}
+Return address: {direccion_devolucion}
+
+Products:
+{productos_txt}
+This email and the attached PDF are the acknowledgement of your withdrawal on a durable medium (Art. 11a of Directive 2011/83/EU, as introduced by Directive (EU) 2023/2673). Please keep it.
+
+You have 14 days from today to send the products back. We will refund you within 14 days from today at the latest, using the same payment method; we may wait until we receive the products or proof of shipment.
+
+Until we process it, you can cancel the request from this link:
+
+{enlace_seguimiento}
+
+{shop_name}

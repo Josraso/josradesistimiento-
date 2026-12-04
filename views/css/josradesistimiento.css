@@ -289,3 +289,84 @@
     text-align: center;
   }
 }
+
+/* ============================================================
+   v1.4.0 — pasos, productos, fotos y seguimiento
+   ============================================================ */
+
+.josra-pasos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+}
+
+.josra-pasos li {
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: #f1f1f1;
+  color: #777;
+  font-size: 13px;
+}
+
+.josra-pasos li.josra-paso-activo {
+  background: #2c3e50;
+  color: #fff;
+}
+
+.josra-resumen-datos {
+  padding: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.josra-tabla-productos td {
+  vertical-align: middle;
+}
+
+.josra-tabla-productos .josra-cantidad {
+  width: auto;
+  display: inline-block;
+}
+
+.josra-linea-bloqueada {
+  opacity: 0.6;
+}
+
+.josra-bloqueo {
+  color: #c0392b;
+}
+
+.josra-estado {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  background: #eee;
+  color: #333;
+}
+
+.josra-estado-warning { background: #fdf2d0; color: #8a6d00; }
+.josra-estado-info    { background: #d9edf7; color: #245269; }
+.josra-estado-success { background: #dff0d8; color: #2b542c; }
+.josra-estado-danger  { background: #f2dede; color: #843534; }
+
+.josra-timeline {
+  list-style: none;
+  padding-left: 14px;
+  border-left: 2px solid #ddd;
+}
+
+.josra-timeline li {
+  margin-bottom: 10px;
+}
+
+.josra-link-seguimiento {
+  font-size: 13px;
+}
+
+.josra-btn-cancelar-solicitud {
+  color: #c0392b;
+  padding-left: 0;
+}

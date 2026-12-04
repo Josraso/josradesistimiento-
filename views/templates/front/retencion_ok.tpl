@@ -44,6 +44,9 @@
   {/if}
 
   <div class="josra-volver">
+    <a href="{$josra_url_seguimiento|escape:'html':'UTF-8'}" class="btn btn-secondary">
+      {l s='Ver el estado de la solicitud' mod='josradesistimiento'}
+    </a>
     <a href="{$urls.pages.index}" class="btn btn-default">
       {l s='Volver a la tienda' mod='josradesistimiento'}
     </a>

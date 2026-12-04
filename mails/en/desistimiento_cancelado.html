@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Withdrawal request cancelled by the customer</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+<div style="background: #f8f9fa; border-radius: 8px; padding: 30px;">
+  <h2 style="color: #7f8c8d; margin-top: 0;">Withdrawal request cancelled by the customer</h2>
+  <p>The customer has cancelled request <strong>#JOSRA-{id_desistimiento}</strong> for order <strong>{referencia}</strong>.</p>
+  <div style="background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Order:</td><td style="padding: 6px 0;">{referencia}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Customer:</td><td style="padding: 6px 0;">{nombre}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Email:</td><td style="padding: 6px 0;">{email}</td></tr>
+    </table>
+  </div>
+  <h4>Products</h4>
+  {productos_html}
+  <p>If the order was "In withdrawal", it has been returned to its previous status.</p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+  <p style="font-size: 12px; color: #999;">Automatic notice from the withdrawal module.<br><strong>{shop_name}</strong> · {shop_url}</p>
+</div>
+</body>
+</html>

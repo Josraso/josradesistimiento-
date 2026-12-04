@@ -1,0 +1,15 @@
+Your refund has been processed — {shop_name}
+
+Hello {nombre},
+
+We have processed the refund for your withdrawal #JOSRA-{id_desistimiento} for order {referencia}, using the same payment method you used. Depending on your bank, it may take a few days to appear.
+
+Order: {referencia}
+
+Products:
+{productos_txt}
+Thank you for your patience.
+
+{enlace_seguimiento}
+
+{shop_name}

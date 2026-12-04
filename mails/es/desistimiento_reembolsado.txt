@@ -1,0 +1,15 @@
+Hemos tramitado tu reembolso — {shop_name}
+
+Hola {nombre},
+
+Hemos tramitado el reembolso de tu desistimiento #JOSRA-{id_desistimiento} del pedido {referencia}, con el mismo medio de pago que usaste. Según tu banco, puede tardar unos días en aparecer.
+
+Pedido: {referencia}
+
+Productos:
+{productos_txt}
+Gracias por tu paciencia.
+
+{enlace_seguimiento}
+
+{shop_name}

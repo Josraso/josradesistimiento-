@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>We have received your withdrawal request</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+<div style="background: #f8f9fa; border-radius: 8px; padding: 30px;">
+  <h2 style="color: #27ae60; margin-top: 0;">We have received your withdrawal request</h2>
+  <p>Hello <strong>{nombre}</strong>,</p>
+  <p>We confirm that we received your withdrawal request for order <strong>{referencia}</strong> on <strong>{fecha}</strong>.</p>
+  <div style="background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Request number:</td><td style="padding: 6px 0;">#JOSRA-{id_desistimiento}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Order:</td><td style="padding: 6px 0;">{referencia}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Reason:</td><td style="padding: 6px 0;">{motivo}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Date and time:</td><td style="padding: 6px 0;">{fecha}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Return shipping costs:</td><td style="padding: 6px 0;">{gastos_devolucion}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Return address:</td><td style="padding: 6px 0;">{direccion_devolucion}</td></tr>
+    </table>
+  </div>
+  <h4>Products</h4>
+  {productos_html}
+  <p>This email and the attached PDF are the acknowledgement of your withdrawal on a durable medium (Art. 11a of Directive 2011/83/EU, as introduced by Directive (EU) 2023/2673). Please keep it.</p>
+  <p>You have 14 days from today to send the products back. We will refund you within 14 days from today at the latest, using the same payment method; we may wait until we receive the products or proof of shipment.</p>
+  <p>Until we process it, you can cancel the request from this link:</p>
+  <p><a href="{enlace_seguimiento}" style="display: inline-block; background: #2c3e50; color: #fff; padding: 10px 18px; border-radius: 4px; text-decoration: none;">View my request</a></p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+  <p style="font-size: 12px; color: #999;">Automatic email from {shop_name}. If you have any questions, just reply to this email.<br><strong>{shop_name}</strong> · {shop_url}</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+Withdrawals whose refund deadline is about to expire — {shop_name}
+
+These requests must be refunded within 3 days or are already overdue (Art. 13 Directive 2011/83/EU). Total: {total}.
+
+{listado_txt}
+Manage them from Modules > Withdrawal button > Configure. Each request is notified only once.
+
+{shop_name}

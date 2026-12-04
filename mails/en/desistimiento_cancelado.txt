@@ -1,0 +1,13 @@
+Withdrawal request cancelled by the customer — {shop_name}
+
+The customer has cancelled request #JOSRA-{id_desistimiento} for order {referencia}.
+
+Order: {referencia}
+Customer: {nombre}
+Email: {email}
+
+Products:
+{productos_txt}
+If the order was "In withdrawal", it has been returned to its previous status.
+
+{shop_name}

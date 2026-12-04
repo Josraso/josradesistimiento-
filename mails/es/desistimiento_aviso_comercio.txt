@@ -1,13 +1,18 @@
-NUEVA SOLICITUD DE DESISTIMIENTO — {shop_name}
+Nueva solicitud de desistimiento — {shop_name}
 
-Nº Solicitud: #JOSRA-{id_desistimiento}
+Se ha registrado la solicitud #JOSRA-{id_desistimiento}.
+
+Pedido: {referencia}
 Cliente: {nombre}
 Email: {email}
-Referencia pedido: {referencia}
 Motivo: {motivo}
+Comentario: {comentario}
 Fecha y hora: {fecha}
+Fotos adjuntas: {fotos}
+Reembolsar antes de: {fecha_limite}
 
-El pedido ha sido marcado como "En desistimiento" en el backoffice.
-Accede para gestionar esta solicitud.
+Productos:
+{productos_txt}
+Gestiónala desde Módulos > Botón de Desistimiento > Configurar. El reembolso debe hacerse antes de la fecha indicada (art. 13 Directiva 2011/83/UE).
 
-Generado por josradesistimiento — Directiva (UE) 2023/2673
+{shop_name}

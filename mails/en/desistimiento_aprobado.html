@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Your withdrawal has been approved</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+<div style="background: #f8f9fa; border-radius: 8px; padding: 30px;">
+  <h2 style="color: #2980b9; margin-top: 0;">Your withdrawal has been approved</h2>
+  <p>Hello <strong>{nombre}</strong>,</p>
+  <p>We have approved your withdrawal request <strong>#JOSRA-{id_desistimiento}</strong> for order <strong>{referencia}</strong>. You can now send us the products.</p>
+  <div style="background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Order:</td><td style="padding: 6px 0;">{referencia}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Return shipping costs:</td><td style="padding: 6px 0;">{gastos_devolucion}</td></tr>
+      <tr><td style="padding: 6px 0; color: #666; width: 40%; vertical-align: top;">Return address:</td><td style="padding: 6px 0;">{direccion_devolucion}</td></tr>
+    </table>
+  </div>
+  <h4>Products</h4>
+  {productos_html}
+  <p>Please send the products within 14 days of notifying us of your withdrawal. We will refund you as soon as we receive them or proof of shipment.</p>
+  <p><a href="{enlace_seguimiento}" style="display: inline-block; background: #2c3e50; color: #fff; padding: 10px 18px; border-radius: 4px; text-decoration: none;">View my request</a></p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+  <p style="font-size: 12px; color: #999;">Automatic email from {shop_name}. If you have any questions, just reply to this email.<br><strong>{shop_name}</strong> · {shop_url}</p>
+</div>
+</body>
+</html>
