@@ -1,16 +1,16 @@
 Tu solicitud de desistimiento no se ha podido aceptar — {shop_name}
 
-Hola {nombre},
+Hola {nombre_txt},
 
-Hemos revisado tu solicitud #JOSRA-{id_desistimiento} del pedido {referencia} y no podemos aceptarla por este motivo:
+Hemos revisado tu solicitud #JOSRA-{id_desistimiento} del pedido {referencia_txt} y no podemos aceptarla por este motivo:
 
-{motivo_rechazo}
+{motivo_rechazo_txt}
 
 
 Productos:
 {productos_txt}
 Si no estás de acuerdo o crees que es un error, responde a este correo y lo revisamos.
 
-{enlace_seguimiento}
+{enlace_seguimiento_txt}
 
 {shop_name}

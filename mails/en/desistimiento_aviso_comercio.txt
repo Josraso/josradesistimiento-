@@ -2,11 +2,11 @@ New withdrawal request — {shop_name}
 
 Request #JOSRA-{id_desistimiento} has been registered.
 
-Order: {referencia}
-Customer: {nombre}
-Email: {email}
-Reason: {motivo}
-Comment: {comentario}
+Order: {referencia_txt}
+Customer: {nombre_txt}
+Email: {email_txt}
+Reason: {motivo_txt}
+Comment: {comentario_txt}
 Date and time: {fecha}
 Attached photos: {fotos}
 Refund before: {fecha_limite}

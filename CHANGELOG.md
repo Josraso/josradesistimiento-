@@ -1,5 +1,24 @@
 # Changelog — josradesistimiento
 
+## 1.5.0 — 2026-12-05
+
+**Nuevo**
+- Aviso de desistimiento en la ficha de producto, con el plazo, el enlace a la política de devoluciones, el formulario modelo y el botón "Desistir del contrato aquí". Tú eliges dónde sale: debajo de "Añadir al carrito", en el bloque de garantías, al final de la ficha o en una pestaña propia junto a Descripción. El texto se edita por idioma. Si el producto está exento o tiene el plazo ampliado, el aviso lo dice.
+- Estados de "entregado": eliges qué estados de tu tienda significan que el cliente ya tiene el pedido. El plazo cuenta desde el día siguiente a la última vez que el pedido pasa a uno de ellos (entregas por partes: la última).
+- En la ficha del pedido se ve si está entregado, desde cuándo y hasta qué día puede desistir el cliente, con un botón "Entregado hoy" y la fecha editable.
+- Opción para que el botón del pedido solo salga cuando está entregado (por defecto sigue saliendo antes, como permite la ley).
+- Formulario modelo de desistimiento (Anexo I.B) en PDF con los datos de la tienda, enlazado desde el aviso del producto, el formulario y el correo del pedido.
+- La información de desistimiento se añade al correo de confirmación del pedido.
+- Página CMS para la política de devoluciones (o URL, como antes).
+
+**Cambios**
+- El plazo ya no cuenta desde el estado "Enviado" ni desde la fecha del pedido: solo desde la entrega.
+- En el detalle del pedido del cliente, el botón solo sale si queda algo por devolver, y dice hasta qué día puede desistir.
+
+**Arreglos**
+- Los correos de texto plano mostraban etiquetas HTML en nombres, direcciones y motivos.
+- En PrestaShop 1.7, el botón de la ficha de producto podía salir duplicado.
+
 ## 1.4.0 — 2026-12-04
 
 **Nuevo**

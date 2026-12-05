@@ -20,7 +20,26 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
 
     public function initContent()
     {
+        // Formulario modelo de desistimiento (Anexo I.B): PDF, o página imprimible si no hay TCPDF
+        if (Tools::getValue('action') === 'modelo') {
+            $pdf = $this->module->generarPdfModelo();
+            if ($pdf !== null) {
+                header('Content-Type: application/pdf');
+                header('Content-Disposition: inline; filename="formulario_desistimiento.pdf"');
+                header('Content-Length: ' . strlen($pdf));
+                echo $pdf;
+                exit;
+            }
+        }
+
         parent::initContent();
+
+        if (Tools::getValue('action') === 'modelo') {
+            $this->context->smarty->assign('josra_modelo', $this->module->getDatosModelo());
+            $this->setTemplate('module:josradesistimiento/views/templates/front/modelo.tpl');
+
+            return;
+        }
 
         switch (Tools::getValue('action', 'formulario')) {
             case 'enviar':
@@ -81,7 +100,8 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
             'josra_direccion_devolucion'    => Configuration::get('JOSRA_DESIST_DIRECCION_DEVOLUCION'),
             'josra_gastos_devolucion'       => Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') ?: 'cliente',
             'josra_politica_texto'          => Configuration::get('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang),
-            'josra_politica_url'            => Configuration::get('JOSRA_DESIST_POLITICA_URL'),
+            'josra_politica_url'            => $this->module->getUrlPolitica(),
+            'josra_url_modelo'              => $this->context->link->getModuleLink('josradesistimiento', 'desistir', ['action' => 'modelo'], true),
             'josra_action_url'              => $this->context->link->getModuleLink('josradesistimiento', 'desistir', [], true),
             'josra_url_seguimiento'         => $this->context->link->getModuleLink('josradesistimiento', 'seguimiento', [], true),
             'josra_token'                   => Tools::getToken(false),
@@ -199,8 +219,7 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
             'josra_valores'       => $valores,
             'josra_motivo_label'  => $this->module->getMotivoLabel($valores['motivo']),
             'josra_lineas'        => $lineas,
-            'josra_fecha_entrega' => date('d/m/Y', $entrega['ts']),
-            'josra_entrega_estimada' => $entrega['origen'] === 'pedido',
+            'josra_fecha_entrega' => $entrega['ts'] !== null ? date('d/m/Y', $entrega['ts']) : '',
             'josra_adjuntos'      => (bool) Configuration::get('JOSRA_DESIST_ADJUNTOS'),
             'josra_adjuntos_max'  => (int) Configuration::get('JOSRA_DESIST_ADJUNTOS_MAX') ?: 5,
             'josra_adjuntos_mb'   => (int) Configuration::get('JOSRA_DESIST_ADJUNTOS_MB') ?: 5,

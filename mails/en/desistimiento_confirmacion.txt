@@ -1,15 +1,15 @@
 We have received your withdrawal request — {shop_name}
 
-Hello {nombre},
+Hello {nombre_txt},
 
-We confirm that we received your withdrawal request for order {referencia} on {fecha}.
+We confirm that we received your withdrawal request for order {referencia_txt} on {fecha}.
 
 Request number: #JOSRA-{id_desistimiento}
-Order: {referencia}
-Reason: {motivo}
+Order: {referencia_txt}
+Reason: {motivo_txt}
 Date and time: {fecha}
-Return shipping costs: {gastos_devolucion}
-Return address: {direccion_devolucion}
+Return shipping costs: {gastos_devolucion_txt}
+Return address: {direccion_devolucion_txt}
 
 Products:
 {productos_txt}
@@ -19,6 +19,6 @@ You have 14 days from today to send the products back. We will refund you within
 
 Until we process it, you can cancel the request from this link:
 
-{enlace_seguimiento}
+{enlace_seguimiento_txt}
 
 {shop_name}

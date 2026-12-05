@@ -1,16 +1,16 @@
 Your withdrawal request could not be accepted — {shop_name}
 
-Hello {nombre},
+Hello {nombre_txt},
 
-We have reviewed your request #JOSRA-{id_desistimiento} for order {referencia} and cannot accept it for the following reason:
+We have reviewed your request #JOSRA-{id_desistimiento} for order {referencia_txt} and cannot accept it for the following reason:
 
-{motivo_rechazo}
+{motivo_rechazo_txt}
 
 
 Products:
 {productos_txt}
 If you disagree or think this is a mistake, reply to this email and we will review it.
 
-{enlace_seguimiento}
+{enlace_seguimiento_txt}
 
 {shop_name}

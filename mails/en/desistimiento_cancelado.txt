@@ -1,10 +1,10 @@
 Withdrawal request cancelled by the customer — {shop_name}
 
-The customer has cancelled request #JOSRA-{id_desistimiento} for order {referencia}.
+The customer has cancelled request #JOSRA-{id_desistimiento} for order {referencia_txt}.
 
-Order: {referencia}
-Customer: {nombre}
-Email: {email}
+Order: {referencia_txt}
+Customer: {nombre_txt}
+Email: {email_txt}
 
 Products:
 {productos_txt}

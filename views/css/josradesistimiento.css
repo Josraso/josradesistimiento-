@@ -370,3 +370,46 @@
   color: #c0392b;
   padding-left: 0;
 }
+
+/* ============================================================
+   v1.5.0 — aviso en la ficha de producto y formulario modelo
+   ============================================================ */
+
+.josra-bloque-producto {
+  margin: 15px 0;
+  padding: 12px 16px;
+  background: #f2f7f5;
+  border-left: 4px solid #1a6b5a;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.josra-bloque-producto p {
+  margin: 0 0 6px;
+}
+
+.josra-bloque-producto p:last-child {
+  margin-bottom: 0;
+}
+
+.josra-bloque-titulo {
+  font-weight: 700;
+  color: #1a6b5a;
+}
+
+.josra-bloque-enlaces a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.josra-bloque-tab {
+  background: transparent;
+  border-left: 0;
+  padding: 0;
+}
+
+.josra-modelo-linea {
+  border-bottom: 1px dotted #999;
+  height: 22px;
+}

@@ -2,11 +2,11 @@ Nueva solicitud de desistimiento — {shop_name}
 
 Se ha registrado la solicitud #JOSRA-{id_desistimiento}.
 
-Pedido: {referencia}
-Cliente: {nombre}
-Email: {email}
-Motivo: {motivo}
-Comentario: {comentario}
+Pedido: {referencia_txt}
+Cliente: {nombre_txt}
+Email: {email_txt}
+Motivo: {motivo_txt}
+Comentario: {comentario_txt}
 Fecha y hora: {fecha}
 Fotos adjuntas: {fotos}
 Reembolsar antes de: {fecha_limite}

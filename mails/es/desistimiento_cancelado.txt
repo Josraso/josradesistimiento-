@@ -1,10 +1,10 @@
 Solicitud de desistimiento cancelada por el cliente — {shop_name}
 
-El cliente ha cancelado la solicitud #JOSRA-{id_desistimiento} del pedido {referencia}.
+El cliente ha cancelado la solicitud #JOSRA-{id_desistimiento} del pedido {referencia_txt}.
 
-Pedido: {referencia}
-Cliente: {nombre}
-Email: {email}
+Pedido: {referencia_txt}
+Cliente: {nombre_txt}
+Email: {email_txt}
 
 Productos:
 {productos_txt}

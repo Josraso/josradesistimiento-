@@ -29,7 +29,7 @@ class Josradesistimiento extends Module
     {
         $this->name          = 'josradesistimiento';
         $this->tab           = 'front_office_features';
-        $this->version       = '1.4.0';
+        $this->version       = '1.5.0';
         $this->author        = 'josra';
         $this->need_instance = 0;
         $this->bootstrap     = true;
@@ -331,6 +331,12 @@ class Josradesistimiento extends Module
             'JOSRA_DESIST_EMAIL_DECISION'          => 1,
             'JOSRA_DESIST_ESTADOS_REEMBOLSO'       => (string) (int) Configuration::get('PS_OS_REFUND'),
             'JOSRA_DESIST_CRON_LOG'                => '',
+            // v1.5.0
+            'JOSRA_DESIST_BLOQUE_POSICION'         => (Configuration::hasKey('JOSRA_DESIST_PRODUCT') && !Configuration::get('JOSRA_DESIST_PRODUCT')) ? 'none' : 'additional',
+            'JOSRA_DESIST_POLITICA_CMS'            => 0,
+            'JOSRA_DESIST_ESTADOS_ENTREGADO'       => (string) (int) Configuration::get('PS_OS_DELIVERED'),
+            'JOSRA_DESIST_ANTES_ENTREGA'           => 1,
+            'JOSRA_DESIST_EMAIL_PEDIDO'            => 1,
         ];
 
         foreach ($defaults as $key => $value) {
@@ -346,6 +352,9 @@ class Josradesistimiento extends Module
             $idLang = (int) $lang['id_lang'];
             if (!Configuration::hasKey('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang)) {
                 Configuration::updateValue('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang, '', true);
+            }
+            if (!Configuration::hasKey('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang)) {
+                Configuration::updateValue('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang, $this->getTextoBloquePorDefecto(), true);
             }
             if (!Configuration::hasKey('JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang)) {
                 Configuration::updateValue('JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang, $this->l('Otro motivo'), true);
@@ -376,7 +385,9 @@ class Josradesistimiento extends Module
             'JOSRA_DESIST_GRUPOS_B2B_EXCLUIDOS', 'JOSRA_DESIST_EXCLUIR_SI_EMPRESA',
             'JOSRA_DESIST_CRON_TOKEN', 'JOSRA_DESIST_ADJUNTOS', 'JOSRA_DESIST_ADJUNTOS_MAX',
             'JOSRA_DESIST_ADJUNTOS_MB', 'JOSRA_DESIST_SLA_REEMBOLSO', 'JOSRA_DESIST_EMAIL_DECISION',
-            'JOSRA_DESIST_ESTADOS_REEMBOLSO', 'JOSRA_DESIST_CRON_LOG',
+            'JOSRA_DESIST_ESTADOS_REEMBOLSO', 'JOSRA_DESIST_CRON_LOG', 'JOSRA_DESIST_BLOQUE_POSICION',
+            'JOSRA_DESIST_POLITICA_CMS', 'JOSRA_DESIST_ESTADOS_ENTREGADO', 'JOSRA_DESIST_ANTES_ENTREGA',
+            'JOSRA_DESIST_EMAIL_PEDIDO',
             self::ESTADO_CONFIG_KEY,
         ] as $key) {
             Configuration::deleteByName($key);
@@ -386,6 +397,7 @@ class Josradesistimiento extends Module
             Configuration::deleteByName('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang);
             Configuration::deleteByName('JOSRA_DESIST_MOTIVOS_' . $idLang);
             Configuration::deleteByName('JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang);
+            Configuration::deleteByName('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang);
         }
 
         return true;
@@ -396,13 +408,16 @@ class Josradesistimiento extends Module
         return [
             'displayFooter',
             'displayProductAdditionalInfo',
-            'displayProductButtons',
             'displayCustomerAccount',
             'displayOrderDetail',
             'displayHeader',
             'displayAdminOrderMainBottom',   // PS 1.7.7+ / 8 / 9
             'displayAdminOrder',             // PS 1.7 < 1.7.7
             'actionOrderStatusPostUpdate',   // cierre automático al reembolsar el pedido
+            'displayReassurance',            // bloque informativo en la ficha de producto
+            'displayFooterProduct',
+            'displayProductExtraContent',    // pestaña propia en la ficha de producto
+            'actionEmailAddAfterContent',    // información de desistimiento en el correo del pedido
         ];
     }
 
@@ -579,7 +594,12 @@ class Josradesistimiento extends Module
 
         $fields = [
             'JOSRA_DESIST_FOOTER'                  => (int) Tools::getValue('JOSRA_DESIST_FOOTER'),
-            'JOSRA_DESIST_PRODUCT'                 => (int) Tools::getValue('JOSRA_DESIST_PRODUCT'),
+            'JOSRA_DESIST_BLOQUE_POSICION'         => in_array(Tools::getValue('JOSRA_DESIST_BLOQUE_POSICION'), array_keys($this->getPosicionesBloque()), true)
+                ? Tools::getValue('JOSRA_DESIST_BLOQUE_POSICION') : 'none',
+            'JOSRA_DESIST_POLITICA_CMS'            => (int) Tools::getValue('JOSRA_DESIST_POLITICA_CMS'),
+            'JOSRA_DESIST_ESTADOS_ENTREGADO'       => $this->idsCheckboxDesdePost('JOSRA_DESIST_ESTADOS_ENTREGADO', $estadoIds),
+            'JOSRA_DESIST_ANTES_ENTREGA'           => (int) Tools::getValue('JOSRA_DESIST_ANTES_ENTREGA'),
+            'JOSRA_DESIST_EMAIL_PEDIDO'            => (int) Tools::getValue('JOSRA_DESIST_EMAIL_PEDIDO'),
             'JOSRA_DESIST_ACCOUNT'                 => (int) Tools::getValue('JOSRA_DESIST_ACCOUNT'),
             'JOSRA_DESIST_EMAIL'                   => (int) Tools::getValue('JOSRA_DESIST_EMAIL'),
             'JOSRA_DESIST_DIAS'                    => $dias,
@@ -633,6 +653,14 @@ class Josradesistimiento extends Module
                 pSQL(Tools::getValue('JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang)) ?: $this->l('Otro motivo'),
                 true
             );
+            Configuration::updateValue(
+                'JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang,
+                pSQL(Tools::getValue('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang), true),
+                true
+            );
+        }
+        if (!$this->idsConfig('JOSRA_DESIST_ESTADOS_ENTREGADO')) {
+            $errores[] = $this->l('No has marcado ningún estado de "entregado": el plazo de desistimiento no empezará a contar nunca y los clientes podrán desistir sin límite. Marca al menos uno en "Plazos y reembolso".');
         }
 
         $html = '';
@@ -849,7 +877,8 @@ class Josradesistimiento extends Module
 
         $valores = [];
         foreach ([
-            'JOSRA_DESIST_FOOTER', 'JOSRA_DESIST_PRODUCT', 'JOSRA_DESIST_ACCOUNT', 'JOSRA_DESIST_EMAIL',
+            'JOSRA_DESIST_FOOTER', 'JOSRA_DESIST_BLOQUE_POSICION', 'JOSRA_DESIST_POLITICA_CMS', 'JOSRA_DESIST_ANTES_ENTREGA',
+            'JOSRA_DESIST_EMAIL_PEDIDO', 'JOSRA_DESIST_ACCOUNT', 'JOSRA_DESIST_EMAIL',
             'JOSRA_DESIST_DIAS', 'JOSRA_DESIST_RETENCION', 'JOSRA_DESIST_BONO_PORCENT', 'JOSRA_DESIST_EMAIL_COPIA',
             'JOSRA_DESIST_TEXTO_BOTON', 'JOSRA_DESIST_COLOR_BOTON', 'JOSRA_DESIST_GASTOS_DEVOLUCION',
             'JOSRA_DESIST_DIRECCION_DEVOLUCION', 'JOSRA_DESIST_POLITICA_URL', 'JOSRA_DESIST_EMAIL_REMITENTE',
@@ -862,8 +891,12 @@ class Josradesistimiento extends Module
         $valores['JOSRA_DESIST_POLITICA_TEXTO']    = $politicaPorIdioma;
         $valores['JOSRA_DESIST_MOTIVOS']           = $motivosPorIdioma;
         $valores['JOSRA_DESIST_MOTIVO_OTRO_LABEL'] = $motivoOtroPorIdioma;
+        $valores['JOSRA_DESIST_BLOQUE_TEXTO'] = [];
+        foreach (Language::getLanguages(false) as $lang) {
+            $valores['JOSRA_DESIST_BLOQUE_TEXTO'][(int) $lang['id_lang']] = Configuration::get('JOSRA_DESIST_BLOQUE_TEXTO_' . (int) $lang['id_lang']);
+        }
         foreach (['JOSRA_DESIST_CARRIERS_EXCLUIDOS', 'JOSRA_DESIST_ESTADOS_EXCLUIDOS',
-            'JOSRA_DESIST_GRUPOS_B2B_EXCLUIDOS', 'JOSRA_DESIST_ESTADOS_REEMBOLSO'] as $key) {
+            'JOSRA_DESIST_GRUPOS_B2B_EXCLUIDOS', 'JOSRA_DESIST_ESTADOS_REEMBOLSO', 'JOSRA_DESIST_ESTADOS_ENTREGADO'] as $key) {
             $valores = array_merge($valores, $this->idsConfigComoArrayMarcado($key));
         }
 
@@ -888,6 +921,15 @@ class Josradesistimiento extends Module
         foreach (OrderState::getOrderStates($idLangActual) as $orderState) {
             $orderStatesQuery[] = ['id' => (int) $orderState['id_order_state'], 'name' => $orderState['name']];
         }
+        $cmsQuery = [['id' => 0, 'name' => $this->l('— Ninguna (usar la URL de abajo) —')]];
+        foreach (CMS::listCms($idLangActual) as $cms) {
+            $cmsQuery[] = ['id' => (int) $cms['id_cms'], 'name' => $cms['meta_title']];
+        }
+        $posicionesQuery = [];
+        foreach ($this->getPosicionesBloque() as $id => $nombre) {
+            $posicionesQuery[] = ['id' => $id, 'name' => $nombre];
+        }
+
         $groupsQuery = [];
         foreach (Group::getGroups($idLangActual) as $group) {
             $groupsQuery[] = ['id' => (int) $group['id_group'], 'name' => $group['name']];
@@ -901,6 +943,7 @@ class Josradesistimiento extends Module
                 ],
                 'tabs' => [
                     'visibilidad' => $this->l('Visibilidad'),
+                    'producto'    => $this->l('Ficha de producto'),
                     'legal'       => $this->l('Devoluciones y política'),
                     'motivos'     => $this->l('Motivos'),
                     'fotos'       => $this->l('Fotos'),
@@ -920,12 +963,31 @@ class Josradesistimiento extends Module
                         'values' => $sw,
                         'desc'   => $this->l('Botón siempre visible en el pie de página de la tienda.'),
                     ],
+                    // ---- FICHA DE PRODUCTO ----
                     [
-                        'type'   => 'switch',
-                        'label'  => $this->l('Mostrar en la ficha de producto'),
-                        'name'   => 'JOSRA_DESIST_PRODUCT',
-                        'tab'    => 'visibilidad',
-                        'values' => $sw,
+                        'type'    => 'select',
+                        'label'   => $this->l('Dónde mostrar el aviso de desistimiento'),
+                        'name'    => 'JOSRA_DESIST_BLOQUE_POSICION',
+                        'tab'     => 'producto',
+                        'options' => ['query' => $posicionesQuery, 'id' => 'id', 'name' => 'name'],
+                        'desc'    => $this->l('Recuadro con el plazo, el enlace a la política y el botón "Desistir del contrato aquí". Si el producto está exento o tiene el plazo ampliado, el aviso lo dice. Según el tema, alguna posición puede no existir: prueba otra.'),
+                    ],
+                    [
+                        'type'  => 'textarea',
+                        'label' => $this->l('Texto del aviso'),
+                        'name'  => 'JOSRA_DESIST_BLOQUE_TEXTO',
+                        'tab'   => 'producto',
+                        'lang'  => true,
+                        'rows'  => 3,
+                        'desc'  => $this->l('{dias} se cambia por los días de plazo de ese producto.'),
+                    ],
+                    [
+                        'type'    => 'select',
+                        'label'   => $this->l('Página de la política de devoluciones'),
+                        'name'    => 'JOSRA_DESIST_POLITICA_CMS',
+                        'tab'     => 'producto',
+                        'options' => ['query' => $cmsQuery, 'id' => 'id', 'name' => 'name'],
+                        'desc'    => $this->l('Se enlaza desde el aviso, el formulario y el correo del pedido. Si no eliges ninguna, se usa la URL de la pestaña "Devoluciones y política".'),
                     ],
                     [
                         'type'   => 'switch',
@@ -1038,6 +1100,22 @@ class Josradesistimiento extends Module
                         'desc'   => $this->l('Mínimo legal: 14 días naturales desde la entrega. Puedes ampliarlo, no reducirlo. La fecha de entrega real de un pedido se puede corregir en la ficha del pedido.'),
                     ],
                     [
+                        'type'    => 'checkbox',
+                        'label'   => $this->l('Estados que significan "entregado"'),
+                        'name'    => 'JOSRA_DESIST_ESTADOS_ENTREGADO',
+                        'tab'     => 'plazos',
+                        'values'  => ['query' => $orderStatesQuery, 'id' => 'id', 'name' => 'name'],
+                        'desc'    => $this->l('El plazo empieza el día siguiente a la última vez que el pedido pasa a uno de estos estados (si se entrega por partes, cuenta la última entrega). Marca los de tu tienda: "Entregado", "Recogido en tienda"... No marques "Enviado": el plazo cuenta desde que el cliente lo recibe.'),
+                    ],
+                    [
+                        'type'   => 'switch',
+                        'label'  => $this->l('Permitir desistir antes de la entrega'),
+                        'name'   => 'JOSRA_DESIST_ANTES_ENTREGA',
+                        'tab'    => 'plazos',
+                        'values' => $sw,
+                        'desc'   => $this->l('La ley permite al consumidor desistir desde que hace el pedido, aunque aún no lo haya recibido. Si lo desactivas, el botón del pedido solo aparece cuando está entregado: hazlo bajo tu responsabilidad.'),
+                    ],
+                    [
                         'type'   => 'text',
                         'label'  => $this->l('Plazo para reembolsar'),
                         'name'   => 'JOSRA_DESIST_SLA_REEMBOLSO',
@@ -1094,6 +1172,14 @@ class Josradesistimiento extends Module
                         'tab'    => 'notif',
                         'values' => $sw,
                         'desc'   => $this->l('Obligatorio por la Directiva: acuse en soporte duradero, sin demora. Va con el PDF adjunto.'),
+                    ],
+                    [
+                        'type'   => 'switch',
+                        'label'  => $this->l('Añadir la información de desistimiento al correo de confirmación del pedido'),
+                        'name'   => 'JOSRA_DESIST_EMAIL_PEDIDO',
+                        'tab'    => 'notif',
+                        'values' => $sw,
+                        'desc'   => $this->l('La ley exige darla en soporte duradero al confirmar el contrato (art. 8.7): plazo, cómo desistir, enlace al botón y al formulario modelo.'),
                     ],
                     [
                         'type'   => 'switch',
@@ -1856,21 +1942,239 @@ class Josradesistimiento extends Module
 
     public function hookDisplayProductAdditionalInfo($params)
     {
-        if (!Configuration::get('JOSRA_DESIST_PRODUCT')) {
-            return '';
-        }
-
-        return $this->renderBoton('producto');
+        return $this->renderBloqueProducto($params, 'additional');
     }
 
+    /** Alias antiguo de 1.7: se deja vacío para no duplicar el aviso */
     public function hookDisplayProductButtons($params)
     {
-        // En 1.7 los dos hooks pueden salir en la misma ficha: solo uno
-        if (!Configuration::get('JOSRA_DESIST_PRODUCT') || Hook::getIdByName('displayProductAdditionalInfo')) {
+        return '';
+    }
+
+    public function hookDisplayReassurance($params)
+    {
+        // displayReassurance también sale en el carrito y el pedido: solo en la ficha
+        if (!isset($this->context->controller->php_self) || $this->context->controller->php_self !== 'product') {
             return '';
         }
 
-        return $this->renderBoton('producto');
+        return $this->renderBloqueProducto($params, 'reassurance');
+    }
+
+    public function hookDisplayFooterProduct($params)
+    {
+        return $this->renderBloqueProducto($params, 'footer');
+    }
+
+    /** Pestaña propia en la ficha de producto */
+    public function hookDisplayProductExtraContent($params)
+    {
+        if (Configuration::get('JOSRA_DESIST_BLOQUE_POSICION') !== 'tab'
+            || !class_exists('PrestaShop\PrestaShop\Core\Product\ProductExtraContent')) {
+            return [];
+        }
+        $html = $this->renderBloqueProducto($params, 'tab');
+        if ($html === '') {
+            return [];
+        }
+        $tab = new PrestaShop\PrestaShop\Core\Product\ProductExtraContent();
+        $tab->setTitle($this->l('Derecho de desistimiento'))->setContent($html);
+
+        return [$tab];
+    }
+
+    public function getPosicionesBloque()
+    {
+        return [
+            'none'        => $this->l('No mostrar'),
+            'additional'  => $this->l('Debajo del botón "Añadir al carrito" (displayProductAdditionalInfo)'),
+            'reassurance' => $this->l('En el bloque de garantías (displayReassurance)'),
+            'footer'      => $this->l('Al final de la ficha, debajo de la descripción (displayFooterProduct)'),
+            'tab'         => $this->l('En una pestaña propia junto a Descripción (displayProductExtraContent)'),
+        ];
+    }
+
+    public function getTextoBloquePorDefecto()
+    {
+        return 'En las compras de productos con derecho de desistimiento dispones de {dias} días naturales desde el día siguiente a la recepción. Si un mismo pedido se entrega por partes, el plazo cuenta desde la última entrega.';
+    }
+
+    /** URL de la política: página CMS elegida o, si no, la URL configurada */
+    public function getUrlPolitica()
+    {
+        $idCms = (int) Configuration::get('JOSRA_DESIST_POLITICA_CMS');
+        if ($idCms) {
+            $cms = new CMS($idCms, (int) $this->context->language->id);
+            if (Validate::isLoadedObject($cms)) {
+                return $this->context->link->getCMSLink($cms);
+            }
+        }
+
+        return (string) Configuration::get('JOSRA_DESIST_POLITICA_URL');
+    }
+
+    /**
+     * Aviso de desistimiento en la ficha de producto, en la posición elegida.
+     * Dice si el producto está exento o tiene el plazo ampliado.
+     */
+    private function renderBloqueProducto($params, $posicion)
+    {
+        if (Configuration::get('JOSRA_DESIST_BLOQUE_POSICION') !== $posicion) {
+            return '';
+        }
+
+        $idProduct = 0;
+        if (isset($params['product'])) {
+            $p = $params['product'];
+            $idProduct = is_array($p) ? (int) (isset($p['id_product']) ? $p['id_product'] : 0)
+                : (is_object($p) ? (int) (isset($p->id_product) ? $p->id_product : (isset($p->id) ? $p->id : 0)) : 0);
+            if (!$idProduct && is_object($p) && $p instanceof ArrayAccess && isset($p['id_product'])) {
+                $idProduct = (int) $p['id_product'];
+            }
+        }
+        if (!$idProduct) {
+            $idProduct = (int) Tools::getValue('id_product');
+        }
+
+        $base = max(14, (int) Configuration::get('JOSRA_DESIST_DIAS'));
+        $dias = $base;
+        $exento = false;
+        if ($idProduct) {
+            $product = new Product($idProduct);
+            if (Validate::isLoadedObject($product)) {
+                $regla = $this->buscarReglaProducto([
+                    'product_id'          => $idProduct,
+                    'id_category_default' => (int) $product->id_category_default,
+                    'id_manufacturer'     => (int) $product->id_manufacturer,
+                    'id_supplier'         => (int) $product->id_supplier,
+                ], $this->getReglasExclusion());
+                if ($regla && $regla['modo'] === 'excluir') {
+                    $exento = true;
+                } elseif ($regla && $regla['modo'] === 'ampliar') {
+                    $dias = max($base, (int) $regla['dias_ampliados']);
+                }
+            }
+        }
+
+        $idLang = (int) $this->context->language->id;
+        $texto = (string) Configuration::get('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang);
+        if ($texto === '') {
+            $texto = $this->getTextoBloquePorDefecto();
+        }
+
+        $this->context->smarty->assign([
+            'josra_bloque_texto'    => str_replace('{dias}', (string) $dias, $texto),
+            'josra_bloque_exento'   => $exento,
+            'josra_bloque_dias'     => $dias,
+            'josra_bloque_ampliado' => $dias > $base,
+            'josra_bloque_posicion' => $posicion,
+            'josra_url_politica'    => $this->getUrlPolitica(),
+            'josra_url_desistir'    => $this->context->link->getModuleLink($this->name, 'desistir', [], true),
+            'josra_url_modelo'      => $this->context->link->getModuleLink($this->name, 'desistir', ['action' => 'modelo'], true),
+            'josra_texto_boton'     => Configuration::get('JOSRA_DESIST_TEXTO_BOTON') ?: 'Desistir del contrato aquí',
+        ]);
+
+        return $this->display(__FILE__, 'views/templates/hook/bloque_producto.tpl');
+    }
+
+    /**
+     * Añade la información de desistimiento al correo de confirmación del pedido
+     * (art. 8.7 Directiva 2011/83/UE: confirmación en soporte duradero).
+     */
+    public function hookActionEmailAddAfterContent($params)
+    {
+        if (!Configuration::get('JOSRA_DESIST_EMAIL_PEDIDO') || !isset($params['template']) || $params['template'] !== 'order_conf') {
+            return;
+        }
+        $idLang = isset($params['id_lang']) ? (int) $params['id_lang'] : (int) Configuration::get('PS_LANG_DEFAULT');
+        $dias = max(14, (int) Configuration::get('JOSRA_DESIST_DIAS'));
+        $urlDesistir = $this->context->link->getModuleLink($this->name, 'desistir', [], true, $idLang);
+        $urlModelo = $this->context->link->getModuleLink($this->name, 'desistir', ['action' => 'modelo'], true, $idLang);
+        $urlPolitica = $this->getUrlPolitica();
+
+        $texto = sprintf($this->l('Tienes %d días naturales desde que recibes el pedido para desistir de la compra sin dar explicaciones. Puedes hacerlo desde nuestra web con el botón "Desistir del contrato aquí", o enviándonos el formulario de desistimiento o cualquier otra declaración inequívoca.'), $dias);
+        $gastos = Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') === 'comercio'
+            ? $this->l('Los gastos de devolución los paga la tienda.')
+            : $this->l('Los gastos de devolución corren de tu cuenta.');
+
+        $html = '<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px"><tr><td style="padding:16px;background:#f2f7f5;border-left:4px solid #1a6b5a;font-family:Arial,sans-serif;font-size:13px;color:#333">'
+            . '<strong>' . htmlspecialchars($this->l('Derecho de desistimiento')) . '</strong><br>'
+            . htmlspecialchars($texto) . ' ' . htmlspecialchars($gastos) . '<br>'
+            . '<a href="' . htmlspecialchars($urlDesistir) . '">' . htmlspecialchars(Configuration::get('JOSRA_DESIST_TEXTO_BOTON') ?: 'Desistir del contrato aquí') . '</a>'
+            . ' · <a href="' . htmlspecialchars($urlModelo) . '">' . htmlspecialchars($this->l('Formulario de desistimiento')) . '</a>'
+            . ($urlPolitica !== '' ? ' · <a href="' . htmlspecialchars($urlPolitica) . '">' . htmlspecialchars($this->l('Política de devoluciones')) . '</a>' : '')
+            . '</td></tr></table>';
+        $txt = "\n\n" . $this->l('Derecho de desistimiento') . "\n" . $texto . ' ' . $gastos . "\n"
+            . $urlDesistir . "\n" . $this->l('Formulario de desistimiento') . ': ' . $urlModelo . "\n"
+            . ($urlPolitica !== '' ? $this->l('Política de devoluciones') . ': ' . $urlPolitica . "\n" : '');
+
+        if (isset($params['template_html'])) {
+            $pos = strripos($params['template_html'], '</body>');
+            $params['template_html'] = $pos !== false
+                ? substr($params['template_html'], 0, $pos) . $html . substr($params['template_html'], $pos)
+                : $params['template_html'] . $html;
+        }
+        if (isset($params['template_txt'])) {
+            $params['template_txt'] .= $txt;
+        }
+    }
+
+    /* =========================================================
+     *  FORMULARIO MODELO DE DESISTIMIENTO (Anexo I.B)
+     * ========================================================= */
+
+    /** Texto del formulario modelo con los datos de la tienda */
+    public function getDatosModelo()
+    {
+        $direccion = trim(implode(', ', array_filter([
+            Configuration::get('PS_SHOP_ADDR1'),
+            Configuration::get('PS_SHOP_ADDR2'),
+            trim(Configuration::get('PS_SHOP_CODE') . ' ' . Configuration::get('PS_SHOP_CITY')),
+        ])));
+
+        return [
+            'tienda'    => (string) Configuration::get('PS_SHOP_NAME'),
+            'direccion' => $direccion,
+            'email'     => (string) Configuration::get('PS_SHOP_EMAIL'),
+        ];
+    }
+
+    public function generarPdfModelo()
+    {
+        if (!class_exists('TCPDF')) {
+            return null;
+        }
+        $d = $this->getDatosModelo();
+        $h = function ($v) {
+            return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        };
+        try {
+            $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+            $pdf->SetCreator($d['tienda']);
+            $pdf->SetTitle($this->l('Modelo de formulario de desistimiento'));
+            $pdf->setPrintHeader(false);
+            $pdf->setPrintFooter(false);
+            $pdf->SetMargins(20, 20, 20);
+            $pdf->SetFont('dejavusans', '', 11);
+            $pdf->AddPage();
+            $linea = '<br>........................................................................................................<br>';
+            $html = '<h2>' . $h($this->l('Modelo de formulario de desistimiento')) . '</h2>'
+                . '<p><em>' . $h($this->l('(solo debe cumplimentar y enviar el presente formulario si desea desistir del contrato)')) . '</em></p>'
+                . '<p>— ' . $h($this->l('A la atención de')) . ': <strong>' . $h($d['tienda']) . '</strong>' . ($d['direccion'] !== '' ? ', ' . $h($d['direccion']) : '') . ($d['email'] !== '' ? ', ' . $h($d['email']) : '') . '</p>'
+                . '<p>— ' . $h($this->l('Por la presente le comunico/comunicamos (*) que desisto de mi/desistimos de nuestro (*) contrato de venta del siguiente bien/prestación del siguiente servicio (*)')) . $linea . $linea . '</p>'
+                . '<p>— ' . $h($this->l('Pedido el/recibido el (*)')) . $linea . '</p>'
+                . '<p>— ' . $h($this->l('Nombre del consumidor o de los consumidores')) . $linea . '</p>'
+                . '<p>— ' . $h($this->l('Domicilio del consumidor o de los consumidores')) . $linea . '</p>'
+                . '<p>— ' . $h($this->l('Firma del consumidor o de los consumidores (solo si el presente formulario se presenta en papel)')) . $linea . '</p>'
+                . '<p>— ' . $h($this->l('Fecha')) . $linea . '</p>'
+                . '<p><small>(*) ' . $h($this->l('Táchese lo que no proceda.')) . '</small></p>'
+                . '<p><small>' . $h($this->l('También puede desistir sin este formulario, desde el botón "Desistir del contrato aquí" de nuestra web o con cualquier otra declaración inequívoca.')) . '</small></p>';
+            $pdf->writeHTML($html, true, false, true, false, '');
+
+            return $pdf->Output('formulario_desistimiento.pdf', 'S');
+        } catch (Exception $e) {
+            return null;
+        }
     }
 
     public function hookDisplayCustomerAccount($params)
@@ -1959,11 +2263,22 @@ class Josradesistimiento extends Module
         ) ?: [];
         $entrega = $this->getFechaEntregaPedido($order);
         $manual = Db::getInstance()->getRow('SELECT * FROM `' . _DB_PREFIX_ . 'josra_desistimiento_entrega` WHERE `id_order` = ' . $idOrder);
-        $origen = [
-            'manual' => $this->l('indicada a mano'),
-            'estado' => $this->l('primer estado de enviado o entregado'),
-            'pedido' => $this->l('fecha del pedido: aún no consta el envío'),
-        ];
+        $nombresEntregado = [];
+        foreach ($this->idsConfig('JOSRA_DESIST_ESTADOS_ENTREGADO') as $idEstado) {
+            $os = new OrderState($idEstado, (int) $this->context->language->id);
+            if (Validate::isLoadedObject($os)) {
+                $nombresEntregado[] = $os->name;
+            }
+        }
+        $finPlazo = 0;
+        $unidades = 0;
+        $elegible = $this->esPedidoElegible($order);
+        if ($elegible['elegible']) {
+            foreach ($this->getLineasPedido($order) as $l) {
+                $unidades += $l['disponibles'];
+                $finPlazo = max($finPlazo, (int) $l['fin_ts']);
+            }
+        }
 
         $html = '<div class="card mt-2 panel" id="josra-panel-desistimiento">'
             . '<div class="card-header panel-heading"><h3 class="card-header-title" style="margin:0;font-size:inherit"><i class="material-icons" style="font-size:18px;vertical-align:middle">undo</i> ' . $this->l('Desistimiento') . '</h3></div>'
@@ -1984,15 +2299,36 @@ class Josradesistimiento extends Module
             $html .= '</tbody></table>';
         }
 
-        $html .= '<hr><form method="post" action="' . htmlspecialchars($this->getAdminUrl()) . '" class="form-inline">'
+        // ---- Entrega y plazo ----
+        if ($entrega['ts'] === null) {
+            $estadoEntrega = '<span class="label label-warning badge badge-warning">' . $this->l('Sin entregar') . '</span> '
+                . ($nombresEntregado
+                    ? sprintf($this->l('El plazo empezará cuando el pedido pase a: %s, o cuando indiques abajo la fecha de entrega.'), htmlspecialchars(implode(', ', $nombresEntregado)))
+                    : '<span class="text-danger">' . $this->l('No hay ningún estado marcado como "entregado" en la configuración del módulo (pestaña Plazos y reembolso).') . '</span>');
+        } else {
+            $estadoEntrega = '<span class="label label-success badge badge-success">' . $this->l('Entregado') . '</span> '
+                . date('d/m/Y', $entrega['ts']) . ' — '
+                . ($entrega['origen'] === 'manual'
+                    ? sprintf($this->l('fecha indicada a mano por %s'), htmlspecialchars($manual['empleado']))
+                    : $this->l('según el estado del pedido'));
+        }
+        $plazo = !$elegible['elegible']
+            ? htmlspecialchars($elegible['motivo'])
+            : ($unidades === 0
+                ? $this->l('No le queda nada que devolver (fuera de plazo, exento o ya solicitado).')
+                : ($finPlazo
+                    ? sprintf($this->l('Puede desistir hasta el %s (%d unidades).'), date('d/m/Y', $finPlazo), $unidades)
+                    : sprintf($this->l('Puede desistir ya; el plazo empieza al entregarse (%d unidades).'), $unidades)));
+
+        $html .= '<hr><p><strong>' . $this->l('Entrega') . ':</strong> ' . $estadoEntrega . '<br>'
+            . '<strong>' . $this->l('Desistimiento') . ':</strong> ' . $plazo . '</p>'
+            . '<form method="post" action="' . htmlspecialchars($this->getAdminUrl()) . '" class="form-inline">'
             . '<input type="hidden" name="id_order" value="' . $idOrder . '">'
-            . '<p><strong>' . $this->l('Fecha de entrega (inicio del plazo de desistimiento)') . ':</strong> '
-            . date('d/m/Y', $entrega['ts']) . ' — ' . htmlspecialchars($origen[$entrega['origen']])
-            . ($manual ? ' (' . htmlspecialchars($manual['empleado']) . ')' : '') . '</p>'
             . '<div class="form-group"><label>' . $this->l('Fecha real de entrega') . '</label> '
             . '<input type="date" name="josra_fecha_entrega" class="form-control" value="' . ($manual ? date('Y-m-d', strtotime($manual['fecha_entrega'])) : '') . '" max="' . date('Y-m-d') . '"></div> '
-            . '<button type="submit" name="josra_guardar_entrega" value="1" class="btn btn-default">' . $this->l('Guardar') . '</button> '
-            . '<small class="text-muted">' . $this->l('Úsalo si el cliente lo recibió otro día distinto al cambio de estado. Déjalo vacío y guarda para volver a la fecha automática.') . '</small>'
+            . '<button type="submit" name="josra_guardar_entrega" value="1" class="btn btn-default btn-outline-secondary">' . $this->l('Guardar') . '</button> '
+            . '<button type="submit" name="josra_guardar_entrega" value="hoy" class="btn btn-default btn-outline-secondary">' . $this->l('Entregado hoy') . '</button><br>'
+            . '<small class="text-muted">' . $this->l('Úsalo si el cliente lo recibió otro día distinto al cambio de estado, o si tu tienda no usa un estado de entregado. Vacío + Guardar vuelve a la fecha automática.') . '</small>'
             . '</form>';
 
         return $html . '</div></div>';
@@ -2004,7 +2340,7 @@ class Josradesistimiento extends Module
     private function postProcessFechaEntrega()
     {
         $idOrder = (int) Tools::getValue('id_order');
-        $fecha = trim((string) Tools::getValue('josra_fecha_entrega'));
+        $fecha = Tools::getValue('josra_guardar_entrega') === 'hoy' ? date('Y-m-d') : trim((string) Tools::getValue('josra_fecha_entrega'));
         if ($idOrder) {
             if ($fecha === '') {
                 Db::getInstance()->delete('josra_desistimiento_entrega', 'id_order = ' . $idOrder);
@@ -2036,7 +2372,28 @@ class Josradesistimiento extends Module
         $referencia = ($order && isset($order->reference)) ? $order->reference : '';
         $params = $referencia !== '' ? ['josra_referencia' => $referencia] : [];
 
+        // En el detalle del pedido: solo si queda algo que devolver y hasta cuándo
+        $plazoPedido = '';
+        $puedeDesistir = true;
+        if ($contexto === 'pedido' && $order && Validate::isLoadedObject($order)) {
+            $elegible = $this->esPedidoElegible($order);
+            $lineas = $elegible['elegible'] ? $this->getLineasPedido($order) : [];
+            $puedeDesistir = false;
+            $fin = 0;
+            foreach ($lineas as $l) {
+                if ($l['disponibles'] > 0) {
+                    $puedeDesistir = true;
+                    $fin = max($fin, (int) $l['fin_ts']);
+                }
+            }
+            if ($puedeDesistir && $fin > 0) {
+                $plazoPedido = date('d/m/Y', $fin);
+            }
+        }
+
         $this->context->smarty->assign([
+            'josra_puede_desistir'  => $puedeDesistir,
+            'josra_plazo_pedido'    => $plazoPedido,
             'josra_url_desistir'    => $this->context->link->getModuleLink($this->name, 'desistir', $params, true),
             'josra_url_seguimiento' => $this->context->link->getModuleLink($this->name, 'seguimiento', [], true),
             'josra_texto_boton'     => $textoBoton,
@@ -2226,25 +2583,37 @@ class Josradesistimiento extends Module
 
         $direccion = (string) Configuration::get('JOSRA_DESIST_DIRECCION_DEVOLUCION');
 
-        return [
-            '{nombre}'               => $h($s['nombre']),
-            '{email}'                => $h($s['email']),
-            '{referencia}'           => $h($s['reference']),
-            '{id_desistimiento}'     => (int) $s['id_desistimiento'],
-            '{motivo}'               => $h($this->getMotivoLabel($s['motivo'], $idLang)),
-            '{comentario}'           => $s['comentario'] !== '' && $s['comentario'] !== null ? nl2br($h($s['comentario'])) : '—',
-            '{fecha}'                => $this->formatearFecha($s['fecha_solicitud']),
-            '{fecha_limite}'         => $this->formatearFecha($s['fecha_limite'], false),
-            '{productos_html}'       => $productosHtml,
-            '{productos_txt}'        => $productosTxt,
-            '{direccion_devolucion}' => $direccion !== '' ? nl2br($h($direccion)) : $h($this->l('Te la indicaremos por correo.')),
-            '{gastos_devolucion}'    => $h(Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') === 'comercio'
+        // Valores en texto plano: el correo .txt usa las variables {x_txt}
+        $plano = [
+            'nombre'               => (string) $s['nombre'],
+            'email'                => (string) $s['email'],
+            'referencia'           => (string) $s['reference'],
+            'motivo'               => $this->getMotivoLabel($s['motivo'], $idLang),
+            'comentario'           => $s['comentario'] !== '' && $s['comentario'] !== null ? (string) $s['comentario'] : '—',
+            'direccion_devolucion' => $direccion !== '' ? $direccion : $this->l('Te la indicaremos por correo.'),
+            'gastos_devolucion'    => Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') === 'comercio'
                 ? $this->l('Los paga la tienda.')
-                : $this->l('Los pagas tú, salvo que te indiquemos otra cosa.')),
-            '{motivo_rechazo}'       => nl2br($h($s['motivo_rechazo'])),
-            '{fotos}'                => count($this->getAdjuntosSolicitud((int) $s['id_desistimiento'])),
-            '{enlace_seguimiento}'   => $h($this->getEnlaceSeguimiento($s)),
+                : $this->l('Los pagas tú, salvo que te indiquemos otra cosa.'),
+            'motivo_rechazo'       => (string) $s['motivo_rechazo'],
+            'enlace_seguimiento'   => $this->getEnlaceSeguimiento($s),
         ];
+
+        $vars = [
+            '{id_desistimiento}' => (int) $s['id_desistimiento'],
+            '{fecha}'            => $this->formatearFecha($s['fecha_solicitud']),
+            '{fecha_limite}'     => $this->formatearFecha($s['fecha_limite'], false),
+            '{productos_html}'   => $productosHtml,
+            '{productos_txt}'    => $productosTxt,
+            '{fotos}'            => count($this->getAdjuntosSolicitud((int) $s['id_desistimiento'])),
+        ];
+        foreach ($plano as $clave => $valor) {
+            $vars['{' . $clave . '}'] = in_array($clave, ['comentario', 'direccion_devolucion', 'motivo_rechazo'], true)
+                ? nl2br($h($valor))
+                : $h($valor);
+            $vars['{' . $clave . '_txt}'] = $valor;
+        }
+
+        return $vars;
     }
 
     public function getEnlaceSeguimiento(array $s)
@@ -2529,11 +2898,11 @@ class Josradesistimiento extends Module
      * ========================================================= */
 
     /**
-     * Inicio del plazo de desistimiento: la fecha indicada a mano en el pedido,
-     * si no el primer estado marcado como enviado o entregado y, si aún no hay,
-     * la fecha del pedido.
+     * Fecha de entrega, desde la que cuenta el plazo: la indicada a mano en el
+     * pedido o, si no, la ÚLTIMA vez que el pedido pasó a un estado "entregado"
+     * (entregas por partes: cuenta la última). Sin entrega: ts = null.
      *
-     * @return array ['ts' => int, 'origen' => 'manual'|'estado'|'pedido']
+     * @return array ['ts' => int|null, 'origen' => 'manual'|'estado'|'sin_entregar']
      */
     public function getFechaEntregaPedido(Order $order)
     {
@@ -2544,20 +2913,18 @@ class Josradesistimiento extends Module
             return ['ts' => strtotime($manual), 'origen' => 'manual'];
         }
 
-        // Primero un estado de "entregado"; si no hay, uno de "enviado"
-        foreach (['delivery', 'shipped'] as $campo) {
+        $estados = $this->idsConfig('JOSRA_DESIST_ESTADOS_ENTREGADO');
+        if ($estados) {
             $fecha = Db::getInstance()->getValue(
-                'SELECT oh.`date_add` FROM `' . _DB_PREFIX_ . 'order_history` oh
-                 INNER JOIN `' . _DB_PREFIX_ . 'order_state` os ON os.`id_order_state` = oh.`id_order_state`
-                 WHERE oh.`id_order` = ' . (int) $order->id . ' AND os.`' . $campo . '` = 1
-                 ORDER BY oh.`date_add` ASC'
+                'SELECT MAX(`date_add`) FROM `' . _DB_PREFIX_ . 'order_history`
+                 WHERE `id_order` = ' . (int) $order->id . ' AND `id_order_state` IN (' . implode(',', $estados) . ')'
             );
             if ($fecha) {
                 return ['ts' => strtotime($fecha), 'origen' => 'estado'];
             }
         }
 
-        return ['ts' => strtotime($order->date_add), 'origen' => 'pedido'];
+        return ['ts' => null, 'origen' => 'sin_entregar'];
     }
 
     private function getReglasExclusion()
@@ -2679,8 +3046,10 @@ class Josradesistimiento extends Module
             $regla = $this->buscarReglaProducto($p, $reglas);
             $excluida = $regla && $regla['modo'] === 'excluir';
             $dias = ($regla && $regla['modo'] === 'ampliar') ? max($base, (int) $regla['dias_ampliados']) : $base;
-            // El plazo acaba al final del último día
-            $fin = strtotime(date('Y-m-d 23:59:59', strtotime('+' . $dias . ' days', $entrega['ts'])));
+            // Empieza el día siguiente a la entrega y acaba al final del último día
+            $fin = $entrega['ts'] !== null
+                ? strtotime(date('Y-m-d 23:59:59', strtotime('+' . $dias . ' days', $entrega['ts'])))
+                : null;
 
             $cantidad = (int) $p['product_quantity'] - (int) $p['product_quantity_refunded'];
             $yaSolicitadas = $ya['todo'] ? $cantidad : (isset($ya['lineas'][$idDetail]) ? $ya['lineas'][$idDetail] : 0);
@@ -2689,7 +3058,9 @@ class Josradesistimiento extends Module
             $bloqueo = '';
             if ($excluida) {
                 $bloqueo = $this->l('Este producto no admite desistimiento (art. 16 Directiva 2011/83/UE).');
-            } elseif (time() > $fin) {
+            } elseif ($fin === null && !Configuration::get('JOSRA_DESIST_ANTES_ENTREGA')) {
+                $bloqueo = $this->l('Podrás desistir cuando recibas el pedido.');
+            } elseif ($fin !== null && time() > $fin) {
                 $bloqueo = sprintf($this->l('El plazo para este producto terminó el %s.'), date('d/m/Y', $fin));
             } elseif ($cantidad <= 0) {
                 $bloqueo = $this->l('Ya reembolsado.');
@@ -2710,7 +3081,8 @@ class Josradesistimiento extends Module
                 'excluida'             => $excluida,
                 'motivo_bloqueo'       => $bloqueo,
                 'dias'                 => $dias,
-                'fecha_fin'            => date('d/m/Y', $fin),
+                'fecha_fin'            => $fin !== null ? date('d/m/Y', $fin) : '',
+                'fin_ts'               => $fin !== null ? $fin : 0,
             ];
         }
 

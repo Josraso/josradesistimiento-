@@ -1,15 +1,15 @@
 Hemos recibido tu solicitud de desistimiento — {shop_name}
 
-Hola {nombre},
+Hola {nombre_txt},
 
-Confirmamos que hemos recibido tu solicitud de desistimiento del pedido {referencia} el {fecha}.
+Confirmamos que hemos recibido tu solicitud de desistimiento del pedido {referencia_txt} el {fecha}.
 
 Número de solicitud: #JOSRA-{id_desistimiento}
-Pedido: {referencia}
-Motivo: {motivo}
+Pedido: {referencia_txt}
+Motivo: {motivo_txt}
 Fecha y hora: {fecha}
-Gastos de devolución: {gastos_devolucion}
-Dirección de devolución: {direccion_devolucion}
+Gastos de devolución: {gastos_devolucion_txt}
+Dirección de devolución: {direccion_devolucion_txt}
 
 Productos:
 {productos_txt}
@@ -19,6 +19,6 @@ Tienes 14 días desde hoy para enviarnos los productos. Te devolveremos el diner
 
 Mientras no la tramitemos, puedes cancelar la solicitud desde este enlace:
 
-{enlace_seguimiento}
+{enlace_seguimiento_txt}
 
 {shop_name}

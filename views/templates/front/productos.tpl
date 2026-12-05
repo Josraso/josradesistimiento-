@@ -32,8 +32,11 @@
       <strong>{l s='Nombre' mod='josradesistimiento'}:</strong> {$josra_valores.nombre|escape:'html':'UTF-8'}<br>
       <strong>{l s='Email' mod='josradesistimiento'}:</strong> {$josra_valores.email|escape:'html':'UTF-8'}<br>
       <strong>{l s='Motivo' mod='josradesistimiento'}:</strong> {$josra_motivo_label|escape:'html':'UTF-8'}<br>
-      <strong>{l s='El plazo cuenta desde' mod='josradesistimiento'}:</strong> {$josra_fecha_entrega|escape:'html':'UTF-8'}
-      {if $josra_entrega_estimada}<small class="text-muted">({l s='fecha del pedido; aún no consta el envío' mod='josradesistimiento'})</small>{/if}
+      {if $josra_fecha_entrega}
+        <strong>{l s='Entregado el' mod='josradesistimiento'}:</strong> {$josra_fecha_entrega|escape:'html':'UTF-8'}
+      {else}
+        <strong>{l s='Entrega' mod='josradesistimiento'}:</strong> {l s='aún no consta que lo hayas recibido; puedes desistir igualmente y el plazo empezará al recibirlo.' mod='josradesistimiento'}
+      {/if}
     </p>
   </div>
 
@@ -68,7 +71,7 @@
               <label for="josra_linea_{$linea.id_order_detail|intval}">{$linea.nombre|escape:'html':'UTF-8'}</label>
               {if $linea.referencia}<br><small class="text-muted">{$linea.referencia|escape:'html':'UTF-8'}</small>{/if}
               {if $linea.disponibles > 0}
-                <br><small class="text-muted">{l s='Plazo hasta el' mod='josradesistimiento'} {$linea.fecha_fin|escape:'html':'UTF-8'}</small>
+                {if $linea.fecha_fin}<br><small class="text-muted">{l s='Plazo hasta el' mod='josradesistimiento'} {$linea.fecha_fin|escape:'html':'UTF-8'}</small>{/if}
               {else}
                 <br><small class="josra-bloqueo">{$linea.motivo_bloqueo|escape:'html':'UTF-8'}</small>
               {/if}

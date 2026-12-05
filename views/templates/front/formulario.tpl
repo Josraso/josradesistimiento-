@@ -21,7 +21,7 @@
   <div class="josra-aviso-legal alert alert-info">
     <p><strong>{l s='Tu derecho de desistimiento' mod='josradesistimiento'}</strong></p>
     <p>
-      {l s='Tienes %s días naturales desde que recibes el pedido para desistir de la compra, sin dar explicaciones. Puedes devolver todo el pedido o solo algunos productos.' sprintf=[$josra_dias] mod='josradesistimiento'}
+      {l s='Tienes %s días naturales desde el día siguiente a recibir el pedido para desistir de la compra, sin dar explicaciones (si llega por partes, desde la última entrega). Puedes devolver todo el pedido o solo algunos productos.' sprintf=[$josra_dias] mod='josradesistimiento'}
     </p>
     {if $josra_gastos_devolucion == 'comercio'}
       <p>{l s='Los gastos de devolución los paga la tienda.' mod='josradesistimiento'}</p>
@@ -37,6 +37,7 @@
     {if $josra_politica_url}
       <p><a href="{$josra_politica_url|escape:'html':'UTF-8'}" target="_blank" rel="noopener">{l s='Consulta la política de desistimiento completa' mod='josradesistimiento'}</a></p>
     {/if}
+    <p><a href="{$josra_url_modelo|escape:'html':'UTF-8'}" target="_blank" rel="noopener">{l s='Formulario de desistimiento (modelo oficial), por si prefieres enviarlo por email o correo postal.' mod='josradesistimiento'}</a></p>
     <p><a href="{$josra_url_seguimiento|escape:'html':'UTF-8'}">{l s='¿Ya enviaste una solicitud? Consulta su estado aquí.' mod='josradesistimiento'}</a></p>
   </div>
 

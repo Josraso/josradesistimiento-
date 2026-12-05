@@ -33,6 +33,15 @@
       </a>
     </div>
 
+  {elseif $josra_contexto === 'pedido' && $josra_referencia && !$josra_puede_desistir}
+    {if $josra_tiene_solicitud}
+      <div class="josra-pedido-block">
+        <a href="{$josra_url_seguimiento|escape:'html':'UTF-8'}" class="josra-link-seguimiento">
+          {l s='Ver mis solicitudes de desistimiento' mod='josradesistimiento'}
+        </a>
+      </div>
+    {/if}
+
   {elseif $josra_contexto === 'pedido' && $josra_referencia}
     <div class="josra-pedido-block">
       <a href="{$josra_url_desistir|escape:'html':'UTF-8'}"
@@ -46,7 +55,11 @@
         </a>
       {/if}
       <small class="josra-plazo-info">
-        {l s='Derecho de desistimiento: %s días desde la entrega.' sprintf=[$josra_dias] mod='josradesistimiento'}
+        {if $josra_plazo_pedido}
+          {l s='Puedes desistir hasta el %s.' sprintf=[$josra_plazo_pedido] mod='josradesistimiento'}
+        {else}
+          {l s='Derecho de desistimiento: %s días desde la entrega.' sprintf=[$josra_dias] mod='josradesistimiento'}
+        {/if}
       </small>
     </div>
 
