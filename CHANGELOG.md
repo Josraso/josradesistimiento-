@@ -1,5 +1,21 @@
 # Changelog — josradesistimiento
 
+## 1.6.0 — 2026-12-05
+
+**Nuevo**
+- Aviso en el checkout, encima de la casilla "Acepto las condiciones": plazo de desistimiento, quién paga la devolución y enlace a la política. Se puede desactivar.
+- El aviso de la ficha de producto dice también quién paga la devolución.
+- Posición del botón del pie: debajo de las columnas a todo el ancho (por defecto), encima del pie, dentro de las columnas o sin mostrar.
+- Formulario modelo de desistimiento con diseño nuevo y campos rellenables: se completa en el ordenador o se imprime con los recuadros visibles.
+
+**Cambios**
+- Pestaña "Devoluciones y política" reescrita: se explica para qué sirve cada campo y la página de la política se elige aquí (página CMS o enlace).
+- El bloque de desistimiento del correo de confirmación del pedido va centrado y con el mismo ancho que el resto del correo.
+
+**Arreglos**
+- Salían &quot; y otros caracteres raros en el correo del pedido, el PDF, los mensajes de error y varias pantallas.
+- La dirección de devolución y los textos largos se guardaban con barras y "\r\n" que se multiplicaban al guardar, y perdían los saltos de línea. Los textos ya estropeados se reparan solos al actualizar.
+
 ## 1.5.1 — 2026-12-05
 
 **Cambios**

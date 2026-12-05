@@ -18,6 +18,8 @@
       initProductos(formProductos);
     }
 
+    colocarAvisoCheckout();
+
     var formRetencion = document.getElementById('josra-form-retencion');
     if (formRetencion) {
       initRetencion(formRetencion);
@@ -180,6 +182,22 @@
     form.addEventListener('submit', function () {
       bloquearBoton(btnConfirmar, 'Procesando…');
     });
+  }
+
+  /* ============================================================
+     CHECKOUT: aviso encima de la casilla de condiciones
+     ============================================================ */
+
+  function colocarAvisoCheckout() {
+    var aviso = document.getElementById('josra-aviso-checkout');
+    if (!aviso) {
+      return;
+    }
+    var condiciones = document.getElementById('conditions-to-approve') ||
+      document.querySelector('.js-conditions-to-approve');
+    if (condiciones && condiciones.parentNode) {
+      condiciones.parentNode.insertBefore(aviso, condiciones);
+    }
   }
 
   /* ============================================================

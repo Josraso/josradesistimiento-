@@ -2,7 +2,7 @@
 <module>
     <name>josradesistimiento</name>
     <displayName><![CDATA[Botón de Desistimiento UE 2023/2673]]></displayName>
-    <version><![CDATA[1.5.1]]></version>
+    <version><![CDATA[1.6.0]]></version>
     <description><![CDATA[Implementa el botón de desistimiento obligatorio según la Directiva (UE) 2023/2673. Flujo en dos pasos, desistimiento por productos, fotos, acuse de recibo y gestión de solicitudes.]]></description>
     <author><![CDATA[josra]]></author>
     <tab><![CDATA[front_office_features]]></tab>

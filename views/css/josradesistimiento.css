@@ -436,3 +436,42 @@
 .josra-pedido-opcion input {
   margin-top: 4px;
 }
+
+/* ============================================================
+   v1.6.0 — botón del pie a todo el ancho y aviso del checkout
+   ============================================================ */
+
+.josra-contexto-footer {
+  clear: both;
+  width: 100%;
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+
+.josra-contexto-footer .josra-footer-block {
+  justify-content: center;
+  text-align: center;
+  margin: 10px auto 0;
+  padding: 12px 15px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.josra-contexto-footer .josra-texto-legal {
+  flex: 0 1 auto;
+  font-size: 13px;
+  opacity: 1;
+}
+
+.josra-aviso-checkout {
+  margin: 10px 0 15px;
+  padding: 10px 14px;
+  background: #f2f7f5;
+  border-left: 4px solid #1a6b5a;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.josra-aviso-checkout a {
+  text-decoration: underline;
+}

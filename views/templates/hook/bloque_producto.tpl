@@ -8,7 +8,7 @@
   {if $josra_bloque_exento}
     <p>{l s='Este producto no admite desistimiento por su naturaleza (art. 16 de la Directiva 2011/83/UE: por ejemplo, hecho a medida, perecedero o precintado por higiene).' mod='josradesistimiento'}</p>
   {else}
-    <p>{$josra_bloque_texto|escape:'html':'UTF-8'}</p>
+    <p>{$josra_bloque_texto|escape:'html':'UTF-8'} {$josra_texto_gastos|escape:'html':'UTF-8'}</p>
     {if $josra_bloque_ampliado}
       <p><strong>{l s='Este producto tiene un plazo ampliado de' mod='josradesistimiento'} {$josra_bloque_dias|intval} {l s='días.' mod='josradesistimiento'}</strong></p>
     {/if}

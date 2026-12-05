@@ -29,7 +29,7 @@ class Josradesistimiento extends Module
     {
         $this->name          = 'josradesistimiento';
         $this->tab           = 'front_office_features';
-        $this->version       = '1.5.1';
+        $this->version       = '1.6.0';
         $this->author        = 'josra';
         $this->need_instance = 0;
         $this->bootstrap     = true;
@@ -42,6 +42,17 @@ class Josradesistimiento extends Module
             'Flujo en dos pasos, desistimiento por productos, fotos, acuse de recibo y gestión de solicitudes.'
         );
         $this->ps_versions_compliancy = ['min' => '1.7.0.0', 'max' => _PS_VERSION_];
+    }
+
+    /**
+     * PrestaShop devuelve las traducciones de módulo ya escapadas para HTML
+     * (htmlspecialchars). Aquí se devuelven como texto plano y cada salida se
+     * escapa una sola vez donde se pinta: así no salen &quot; en correos, PDF,
+     * mensajes ni plantillas.
+     */
+    public function l($string, $specific = false, $locale = null)
+    {
+        return html_entity_decode((string) parent::l($string, $specific, $locale), ENT_QUOTES, 'UTF-8');
     }
 
     public function getUpdater()
@@ -337,6 +348,9 @@ class Josradesistimiento extends Module
             'JOSRA_DESIST_ESTADOS_ENTREGADO'       => (string) (int) Configuration::get('PS_OS_DELIVERED'),
             'JOSRA_DESIST_ANTES_ENTREGA'           => 1,
             'JOSRA_DESIST_EMAIL_PEDIDO'            => 1,
+            // v1.6.0
+            'JOSRA_DESIST_FOOTER_POSICION'         => (Configuration::hasKey('JOSRA_DESIST_FOOTER') && !Configuration::get('JOSRA_DESIST_FOOTER')) ? 'none' : 'after',
+            'JOSRA_DESIST_AVISO_CHECKOUT'          => 1,
         ];
 
         foreach ($defaults as $key => $value) {
@@ -387,7 +401,7 @@ class Josradesistimiento extends Module
             'JOSRA_DESIST_ADJUNTOS_MB', 'JOSRA_DESIST_SLA_REEMBOLSO', 'JOSRA_DESIST_EMAIL_DECISION',
             'JOSRA_DESIST_ESTADOS_REEMBOLSO', 'JOSRA_DESIST_CRON_LOG', 'JOSRA_DESIST_BLOQUE_POSICION',
             'JOSRA_DESIST_POLITICA_CMS', 'JOSRA_DESIST_ESTADOS_ENTREGADO', 'JOSRA_DESIST_ANTES_ENTREGA',
-            'JOSRA_DESIST_EMAIL_PEDIDO',
+            'JOSRA_DESIST_EMAIL_PEDIDO', 'JOSRA_DESIST_FOOTER_POSICION', 'JOSRA_DESIST_AVISO_CHECKOUT',
             self::ESTADO_CONFIG_KEY,
         ] as $key) {
             Configuration::deleteByName($key);
@@ -418,6 +432,9 @@ class Josradesistimiento extends Module
             'displayFooterProduct',
             'displayProductExtraContent',    // pestaña propia en la ficha de producto
             'actionEmailAddAfterContent',    // información de desistimiento en el correo del pedido
+            'displayFooterBefore',           // posiciones del botón del pie
+            'displayFooterAfter',
+            'displayPaymentTop',             // aviso de portes de devolución en el checkout
         ];
     }
 
@@ -485,6 +502,7 @@ class Josradesistimiento extends Module
         $this->installConfiguration();
         $this->registerHooks();
         $this->installOrderState();
+        $this->repararTextosGuardados();
 
         // Descarga de una foto adjunta (sale del script)
         if (Tools::getValue('josra_adjunto')) {
@@ -593,24 +611,26 @@ class Josradesistimiento extends Module
         }, Group::getGroups($idLangActual));
 
         $fields = [
-            'JOSRA_DESIST_FOOTER'                  => (int) Tools::getValue('JOSRA_DESIST_FOOTER'),
             'JOSRA_DESIST_BLOQUE_POSICION'         => in_array(Tools::getValue('JOSRA_DESIST_BLOQUE_POSICION'), array_keys($this->getPosicionesBloque()), true)
                 ? Tools::getValue('JOSRA_DESIST_BLOQUE_POSICION') : 'none',
             'JOSRA_DESIST_POLITICA_CMS'            => (int) Tools::getValue('JOSRA_DESIST_POLITICA_CMS'),
             'JOSRA_DESIST_ESTADOS_ENTREGADO'       => $this->idsCheckboxDesdePost('JOSRA_DESIST_ESTADOS_ENTREGADO', $estadoIds),
             'JOSRA_DESIST_ANTES_ENTREGA'           => (int) Tools::getValue('JOSRA_DESIST_ANTES_ENTREGA'),
             'JOSRA_DESIST_EMAIL_PEDIDO'            => (int) Tools::getValue('JOSRA_DESIST_EMAIL_PEDIDO'),
+            'JOSRA_DESIST_FOOTER_POSICION'         => in_array(Tools::getValue('JOSRA_DESIST_FOOTER_POSICION'), ['none', 'before', 'footer', 'after'], true)
+                ? Tools::getValue('JOSRA_DESIST_FOOTER_POSICION') : 'after',
+            'JOSRA_DESIST_AVISO_CHECKOUT'          => (int) Tools::getValue('JOSRA_DESIST_AVISO_CHECKOUT'),
             'JOSRA_DESIST_ACCOUNT'                 => (int) Tools::getValue('JOSRA_DESIST_ACCOUNT'),
             'JOSRA_DESIST_EMAIL'                   => (int) Tools::getValue('JOSRA_DESIST_EMAIL'),
             'JOSRA_DESIST_DIAS'                    => $dias,
             'JOSRA_DESIST_RETENCION'               => (int) Tools::getValue('JOSRA_DESIST_RETENCION'),
             'JOSRA_DESIST_BONO_PORCENT'            => max(0, (int) Tools::getValue('JOSRA_DESIST_BONO_PORCENT')),
-            'JOSRA_DESIST_TEXTO_BOTON'             => pSQL(Tools::getValue('JOSRA_DESIST_TEXTO_BOTON')),
-            'JOSRA_DESIST_COLOR_BOTON'             => pSQL(Tools::getValue('JOSRA_DESIST_COLOR_BOTON')),
+            'JOSRA_DESIST_TEXTO_BOTON'             => trim(strip_tags((string) Tools::getValue('JOSRA_DESIST_TEXTO_BOTON'))) ?: 'Desistir del contrato aquí',
+            'JOSRA_DESIST_COLOR_BOTON'             => preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) Tools::getValue('JOSRA_DESIST_COLOR_BOTON')) ? Tools::getValue('JOSRA_DESIST_COLOR_BOTON') : '#e74c3c',
             'JOSRA_DESIST_GASTOS_DEVOLUCION'       => in_array(Tools::getValue('JOSRA_DESIST_GASTOS_DEVOLUCION'), ['cliente', 'comercio'], true)
                 ? Tools::getValue('JOSRA_DESIST_GASTOS_DEVOLUCION') : 'cliente',
-            'JOSRA_DESIST_DIRECCION_DEVOLUCION'    => pSQL(Tools::getValue('JOSRA_DESIST_DIRECCION_DEVOLUCION'), true),
-            'JOSRA_DESIST_POLITICA_URL'            => pSQL(Tools::getValue('JOSRA_DESIST_POLITICA_URL')),
+            'JOSRA_DESIST_DIRECCION_DEVOLUCION'    => $this->limpiarTexto(Tools::getValue('JOSRA_DESIST_DIRECCION_DEVOLUCION')),
+            'JOSRA_DESIST_POLITICA_URL'            => Validate::isAbsoluteUrl((string) Tools::getValue('JOSRA_DESIST_POLITICA_URL')) ? (string) Tools::getValue('JOSRA_DESIST_POLITICA_URL') : '',
             'JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO' => (int) Tools::getValue('JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO'),
             'JOSRA_DESIST_CARRIERS_EXCLUIDOS'      => $this->idsCheckboxDesdePost('JOSRA_DESIST_CARRIERS_EXCLUIDOS', $carrierIds),
             'JOSRA_DESIST_ESTADOS_EXCLUIDOS'       => $this->idsCheckboxDesdePost('JOSRA_DESIST_ESTADOS_EXCLUIDOS', $estadoIds),
@@ -626,20 +646,20 @@ class Josradesistimiento extends Module
         foreach (['JOSRA_DESIST_EMAIL_COPIA', 'JOSRA_DESIST_EMAIL_REMITENTE', 'JOSRA_DESIST_EMAIL_REPLYTO'] as $campo) {
             $valor = trim((string) Tools::getValue($campo));
             if ($valor === '' || Validate::isEmail($valor)) {
-                $fields[$campo] = pSQL($valor);
+                $fields[$campo] = $valor;
             }
         }
         unset($email);
 
         foreach ($fields as $key => $value) {
-            Configuration::updateValue($key, $value);
+            Configuration::updateValue($key, $value, true);
         }
 
         foreach (Language::getLanguages(false) as $lang) {
             $idLang = (int) $lang['id_lang'];
             Configuration::updateValue(
                 'JOSRA_DESIST_POLITICA_TEXTO_' . $idLang,
-                pSQL(Tools::getValue('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang), true),
+                $this->limpiarTexto(Tools::getValue('JOSRA_DESIST_POLITICA_TEXTO_' . $idLang)),
                 true
             );
             $lineas = $this->parsearMotivosTextarea(Tools::getValue('JOSRA_DESIST_MOTIVOS_' . $idLang, ''));
@@ -650,12 +670,12 @@ class Josradesistimiento extends Module
             Configuration::updateValue('JOSRA_DESIST_MOTIVOS_' . $idLang, $this->serializarMotivos($lineas), true);
             Configuration::updateValue(
                 'JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang,
-                pSQL(Tools::getValue('JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang)) ?: $this->l('Otro motivo'),
+                trim(strip_tags((string) Tools::getValue('JOSRA_DESIST_MOTIVO_OTRO_LABEL_' . $idLang))) ?: $this->l('Otro motivo'),
                 true
             );
             Configuration::updateValue(
                 'JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang,
-                pSQL(Tools::getValue('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang), true),
+                $this->limpiarTexto(Tools::getValue('JOSRA_DESIST_BLOQUE_TEXTO_' . $idLang)),
                 true
             );
         }
@@ -669,6 +689,36 @@ class Josradesistimiento extends Module
         }
 
         return $html . $this->displayConfirmation($this->l('Configuración guardada correctamente.'));
+    }
+
+    /** Texto plano de un textarea: sin HTML y con saltos de línea normales */
+    private function limpiarTexto($texto)
+    {
+        return trim(str_replace(["\r\n", "\r"], "\n", strip_tags((string) $texto)));
+    }
+
+    /**
+     * Repara los textos guardados por versiones anteriores, que se escapaban dos
+     * veces y acumulaban barras y "\r\n" literales en cada guardado.
+     */
+    public function repararTextosGuardados()
+    {
+        $claves = ['JOSRA_DESIST_DIRECCION_DEVOLUCION', 'JOSRA_DESIST_TEXTO_BOTON'];
+        foreach (Language::getLanguages(false) as $lang) {
+            foreach (['JOSRA_DESIST_POLITICA_TEXTO_', 'JOSRA_DESIST_BLOQUE_TEXTO_', 'JOSRA_DESIST_MOTIVO_OTRO_LABEL_', 'JOSRA_DESIST_MOTIVOS_'] as $prefijo) {
+                $claves[] = $prefijo . (int) $lang['id_lang'];
+            }
+        }
+        foreach ($claves as $clave) {
+            $valor = (string) Configuration::get($clave);
+            if (strpos($valor, '\\') === false) {
+                continue;
+            }
+            $limpio = preg_replace('/\\\\+r\\\\+n|\\\\+n|\\\\+r/', "\n", $valor);
+            $limpio = preg_replace('/\\\\+([\'"])/', '$1', $limpio);
+            $limpio = preg_replace("/\n{3,}/", "\n\n", str_replace('\\', '', $limpio));
+            Configuration::updateValue($clave, trim($limpio), true);
+        }
     }
 
     /* =========================================================
@@ -880,7 +930,7 @@ class Josradesistimiento extends Module
 
         $valores = [];
         foreach ([
-            'JOSRA_DESIST_FOOTER', 'JOSRA_DESIST_BLOQUE_POSICION', 'JOSRA_DESIST_POLITICA_CMS', 'JOSRA_DESIST_ANTES_ENTREGA',
+            'JOSRA_DESIST_FOOTER_POSICION', 'JOSRA_DESIST_AVISO_CHECKOUT', 'JOSRA_DESIST_BLOQUE_POSICION', 'JOSRA_DESIST_POLITICA_CMS', 'JOSRA_DESIST_ANTES_ENTREGA',
             'JOSRA_DESIST_EMAIL_PEDIDO', 'JOSRA_DESIST_ACCOUNT', 'JOSRA_DESIST_EMAIL',
             'JOSRA_DESIST_DIAS', 'JOSRA_DESIST_RETENCION', 'JOSRA_DESIST_BONO_PORCENT', 'JOSRA_DESIST_EMAIL_COPIA',
             'JOSRA_DESIST_TEXTO_BOTON', 'JOSRA_DESIST_COLOR_BOTON', 'JOSRA_DESIST_GASTOS_DEVOLUCION',
@@ -959,12 +1009,25 @@ class Josradesistimiento extends Module
                 'input' => [
                     // ---- VISIBILIDAD ----
                     [
+                        'type'    => 'select',
+                        'label'   => $this->l('Botón en el pie de página'),
+                        'name'    => 'JOSRA_DESIST_FOOTER_POSICION',
+                        'tab'     => 'visibilidad',
+                        'options' => ['query' => [
+                            ['id' => 'after',  'name' => $this->l('Debajo de las columnas del pie, a todo el ancho (displayFooterAfter)')],
+                            ['id' => 'before', 'name' => $this->l('Encima del pie, a todo el ancho (displayFooterBefore)')],
+                            ['id' => 'footer', 'name' => $this->l('Dentro de las columnas del pie (displayFooter)')],
+                            ['id' => 'none',   'name' => $this->l('No mostrar')],
+                        ], 'id' => 'id', 'name' => 'name'],
+                        'desc'    => $this->l('La Directiva pide que el botón esté siempre visible. Si en tu tema queda mal colocado, prueba otra posición.'),
+                    ],
+                    [
                         'type'   => 'switch',
-                        'label'  => $this->l('Mostrar en el pie de página'),
-                        'name'   => 'JOSRA_DESIST_FOOTER',
+                        'label'  => $this->l('Aviso de desistimiento y portes junto a la casilla de condiciones del checkout'),
+                        'name'   => 'JOSRA_DESIST_AVISO_CHECKOUT',
                         'tab'    => 'visibilidad',
                         'values' => $sw,
-                        'desc'   => $this->l('Botón siempre visible en el pie de página de la tienda.'),
+                        'desc'   => $this->l('Recuadro corto en el paso de pago, encima de "Acepto las condiciones": plazo, quién paga la devolución y enlace a la política. Así queda informado antes de comprar.'),
                     ],
                     // ---- FICHA DE PRODUCTO ----
                     [
@@ -984,14 +1047,7 @@ class Josradesistimiento extends Module
                         'rows'  => 3,
                         'desc'  => $this->l('{dias} se cambia por los días de plazo de ese producto.'),
                     ],
-                    [
-                        'type'    => 'select',
-                        'label'   => $this->l('Página de la política de devoluciones'),
-                        'name'    => 'JOSRA_DESIST_POLITICA_CMS',
-                        'tab'     => 'producto',
-                        'options' => ['query' => $cmsQuery, 'id' => 'id', 'name' => 'name'],
-                        'desc'    => $this->l('Se enlaza desde el aviso, el formulario y el correo del pedido. Si no eliges ninguna, se usa la URL de la pestaña "Devoluciones y política".'),
-                    ],
+
                     [
                         'type'   => 'switch',
                         'label'  => $this->l('Mostrar en Mi cuenta y en el detalle del pedido'),
@@ -1009,36 +1065,44 @@ class Josradesistimiento extends Module
                         'options' => [
                             'query' => [
                                 ['id' => 'cliente',  'name' => $this->l('El cliente')],
-                                ['id' => 'comercio', 'name' => $this->l('El comercio')],
+                                ['id' => 'comercio', 'name' => $this->l('La tienda')],
                             ],
                             'id'   => 'id',
                             'name' => 'name',
                         ],
-                        'desc' => $this->l('Para que los pague el cliente, debe habérsele informado antes de la compra (art. 6.1.i Directiva 2011/83/UE).'),
+                        'desc' => $this->l('Para que los pague el cliente, tiene que saberlo antes de comprar (art. 6.1.i Directiva 2011/83/UE); si no, los pagas tú. Ponlo en tus condiciones generales; el módulo además lo muestra en el aviso de la ficha de producto, junto a la casilla de condiciones del checkout y en el correo del pedido.'),
                     ],
                     [
                         'type'  => 'textarea',
                         'label' => $this->l('Dirección de devolución'),
                         'name'  => 'JOSRA_DESIST_DIRECCION_DEVOLUCION',
                         'tab'   => 'legal',
-                        'rows'  => 3,
-                        'desc'  => $this->l('Dónde debe enviar el cliente el producto. Sale en el formulario, en los correos y en el acuse en PDF.'),
+                        'rows'  => 4,
+                        'desc'  => $this->l('Adónde debe enviar el cliente los productos. Una línea por renglón (nombre, calle, código postal y ciudad, teléfono). Sale en el formulario, en los correos y en el acuse en PDF.'),
                     ],
                     [
-                        'type'  => 'textarea',
-                        'label' => $this->l('Texto de la política de desistimiento'),
-                        'name'  => 'JOSRA_DESIST_POLITICA_TEXTO',
-                        'tab'   => 'legal',
-                        'lang'  => true,
-                        'rows'  => 5,
-                        'desc'  => $this->l('Se muestra en el formulario. Déjalo vacío si prefieres enlazar a una página.'),
+                        'type'    => 'select',
+                        'label'   => $this->l('Página de tu política de devoluciones'),
+                        'name'    => 'JOSRA_DESIST_POLITICA_CMS',
+                        'tab'     => 'legal',
+                        'options' => ['query' => $cmsQuery, 'id' => 'id', 'name' => 'name'],
+                        'desc'    => $this->l('La página CMS donde explicas las devoluciones (por ejemplo "Términos y condiciones" o "Cambios y devoluciones"). Se enlaza desde el aviso de la ficha, el checkout, la página de desistir y el correo del pedido.'),
                     ],
                     [
                         'type'  => 'text',
-                        'label' => $this->l('URL de la política de desistimiento'),
+                        'label' => $this->l('...o enlace a otra dirección'),
                         'name'  => 'JOSRA_DESIST_POLITICA_URL',
                         'tab'   => 'legal',
-                        'desc'  => $this->l('Por ejemplo, la página CMS de condiciones. Opcional si has rellenado el texto.'),
+                        'desc'  => $this->l('Solo si tu política no es una página CMS de esta tienda. Dirección completa, empezando por https://. Si has elegido una página arriba, esto no se usa.'),
+                    ],
+                    [
+                        'type'  => 'textarea',
+                        'label' => $this->l('Texto extra en la página de desistir'),
+                        'name'  => 'JOSRA_DESIST_POLITICA_TEXTO',
+                        'tab'   => 'legal',
+                        'lang'  => true,
+                        'rows'  => 4,
+                        'desc'  => $this->l('Opcional. Se añade al recuadro informativo que hay encima del formulario de desistir, por ejemplo: "Devuelve los productos en su embalaje original y con las etiquetas". No hace falta repetir el plazo ni quién paga la devolución: eso ya sale solo.'),
                     ],
                     // ---- MOTIVOS ----
                     [
@@ -1936,11 +2000,43 @@ class Josradesistimiento extends Module
 
     public function hookDisplayFooter($params)
     {
-        if (!Configuration::get('JOSRA_DESIST_FOOTER')) {
+        return Configuration::get('JOSRA_DESIST_FOOTER_POSICION') === 'footer' ? $this->renderBoton('footer') : '';
+    }
+
+    public function hookDisplayFooterBefore($params)
+    {
+        return Configuration::get('JOSRA_DESIST_FOOTER_POSICION') === 'before' ? $this->renderBoton('footer') : '';
+    }
+
+    public function hookDisplayFooterAfter($params)
+    {
+        return Configuration::get('JOSRA_DESIST_FOOTER_POSICION') === 'after' ? $this->renderBoton('footer') : '';
+    }
+
+    /**
+     * Aviso en el paso de pago. El JS lo coloca justo encima de la casilla
+     * "Acepto las condiciones"; si el tema no la tiene, se queda arriba del paso.
+     */
+    public function hookDisplayPaymentTop($params)
+    {
+        if (!Configuration::get('JOSRA_DESIST_AVISO_CHECKOUT')) {
             return '';
         }
+        $this->context->smarty->assign([
+            'josra_dias'         => max(14, (int) Configuration::get('JOSRA_DESIST_DIAS')),
+            'josra_texto_gastos' => $this->getTextoGastos(),
+            'josra_url_politica' => $this->getUrlPolitica(),
+        ]);
 
-        return $this->renderBoton('footer');
+        return $this->display(__FILE__, 'views/templates/hook/aviso_checkout.tpl');
+    }
+
+    /** Frase sobre quién paga la devolución, igual en todos los sitios */
+    public function getTextoGastos()
+    {
+        return Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') === 'comercio'
+            ? $this->l('Si desistes, los gastos de devolución los paga la tienda.')
+            : $this->l('Si desistes, los gastos directos de devolución corren de tu cuenta.');
     }
 
     public function hookDisplayProductAdditionalInfo($params)
@@ -2071,6 +2167,7 @@ class Josradesistimiento extends Module
             'josra_bloque_dias'     => $dias,
             'josra_bloque_ampliado' => $dias > $base,
             'josra_bloque_posicion' => $posicion,
+            'josra_texto_gastos'    => $this->getTextoGastos(),
             'josra_url_politica'    => $this->getUrlPolitica(),
             'josra_url_desistir'    => $this->context->link->getModuleLink($this->name, 'desistir', [], true),
             'josra_url_modelo'      => $this->context->link->getModuleLink($this->name, 'desistir', ['action' => 'modelo'], true),
@@ -2095,18 +2192,19 @@ class Josradesistimiento extends Module
         $urlModelo = $this->context->link->getModuleLink($this->name, 'desistir', ['action' => 'modelo'], true, $idLang);
         $urlPolitica = $this->getUrlPolitica();
 
-        $texto = sprintf($this->l('Tienes %d días naturales desde que recibes el pedido para desistir de la compra sin dar explicaciones. Puedes hacerlo desde nuestra web con el botón "Desistir del contrato aquí", o enviándonos el formulario de desistimiento o cualquier otra declaración inequívoca.'), $dias);
-        $gastos = Configuration::get('JOSRA_DESIST_GASTOS_DEVOLUCION') === 'comercio'
-            ? $this->l('Los gastos de devolución los paga la tienda.')
-            : $this->l('Los gastos de devolución corren de tu cuenta.');
+        $texto = sprintf($this->l('Tienes %d días naturales, contados desde el día siguiente a recibir el pedido, para desistir de la compra sin dar explicaciones. Puedes hacerlo con el botón "Desistir del contrato aquí" de nuestra web, enviándonos el formulario de desistimiento o con cualquier otra declaración clara.'), $dias);
+        $gastos = $this->getTextoGastos();
 
-        $html = '<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px"><tr><td style="padding:16px;background:#f2f7f5;border-left:4px solid #1a6b5a;font-family:Arial,sans-serif;font-size:13px;color:#333">'
-            . '<strong>' . htmlspecialchars($this->l('Derecho de desistimiento')) . '</strong><br>'
+        // Centrado y con el mismo ancho (600 px) que las plantillas de PrestaShop
+        $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:20px 10px">'
+            . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px"><tr>'
+            . '<td align="left" style="padding:16px 20px;background:#ffffff;border:1px solid #e5e5e5;border-left:4px solid #1a6b5a;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:#333333">'
+            . '<strong style="color:#1a6b5a;font-size:14px">' . htmlspecialchars($this->l('Derecho de desistimiento')) . '</strong><br>'
             . htmlspecialchars($texto) . ' ' . htmlspecialchars($gastos) . '<br>'
             . '<a href="' . htmlspecialchars($urlDesistir) . '">' . htmlspecialchars(Configuration::get('JOSRA_DESIST_TEXTO_BOTON') ?: 'Desistir del contrato aquí') . '</a>'
             . ' · <a href="' . htmlspecialchars($urlModelo) . '">' . htmlspecialchars($this->l('Formulario de desistimiento')) . '</a>'
             . ($urlPolitica !== '' ? ' · <a href="' . htmlspecialchars($urlPolitica) . '">' . htmlspecialchars($this->l('Política de devoluciones')) . '</a>' : '')
-            . '</td></tr></table>';
+            . '</td></tr></table></td></tr></table>';
         $txt = "\n\n" . $this->l('Derecho de desistimiento') . "\n" . $texto . ' ' . $gastos . "\n"
             . $urlDesistir . "\n" . $this->l('Formulario de desistimiento') . ': ' . $urlModelo . "\n"
             . ($urlPolitica !== '' ? $this->l('Política de devoluciones') . ': ' . $urlPolitica . "\n" : '');
@@ -2142,37 +2240,129 @@ class Josradesistimiento extends Module
         ];
     }
 
+    /**
+     * Formulario modelo de desistimiento (Anexo I.B) en PDF con campos
+     * rellenables: se puede completar en el ordenador o imprimir.
+     */
     public function generarPdfModelo()
     {
         if (!class_exists('TCPDF')) {
             return null;
         }
         $d = $this->getDatosModelo();
-        $h = function ($v) {
-            return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        };
+
         try {
             $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
             $pdf->SetCreator($d['tienda']);
-            $pdf->SetTitle($this->l('Modelo de formulario de desistimiento'));
+            $pdf->SetAuthor($d['tienda']);
+            $pdf->SetTitle($this->l('Formulario de desistimiento'));
             $pdf->setPrintHeader(false);
             $pdf->setPrintFooter(false);
-            $pdf->SetMargins(20, 20, 20);
-            $pdf->SetFont('dejavusans', '', 11);
+            $pdf->SetMargins(18, 16, 18);
+            $pdf->SetAutoPageBreak(false);
             $pdf->AddPage();
-            $linea = '<br>........................................................................................................<br>';
-            $html = '<h2>' . $h($this->l('Modelo de formulario de desistimiento')) . '</h2>'
-                . '<p><em>' . $h($this->l('(solo debe cumplimentar y enviar el presente formulario si desea desistir del contrato)')) . '</em></p>'
-                . '<p>— ' . $h($this->l('A la atención de')) . ': <strong>' . $h($d['tienda']) . '</strong>' . ($d['direccion'] !== '' ? ', ' . $h($d['direccion']) : '') . ($d['email'] !== '' ? ', ' . $h($d['email']) : '') . '</p>'
-                . '<p>— ' . $h($this->l('Por la presente le comunico/comunicamos (*) que desisto de mi/desistimos de nuestro (*) contrato de venta del siguiente bien/prestación del siguiente servicio (*)')) . $linea . $linea . '</p>'
-                . '<p>— ' . $h($this->l('Pedido el/recibido el (*)')) . $linea . '</p>'
-                . '<p>— ' . $h($this->l('Nombre del consumidor o de los consumidores')) . $linea . '</p>'
-                . '<p>— ' . $h($this->l('Domicilio del consumidor o de los consumidores')) . $linea . '</p>'
-                . '<p>— ' . $h($this->l('Firma del consumidor o de los consumidores (solo si el presente formulario se presenta en papel)')) . $linea . '</p>'
-                . '<p>— ' . $h($this->l('Fecha')) . $linea . '</p>'
-                . '<p><small>(*) ' . $h($this->l('Táchese lo que no proceda.')) . '</small></p>'
-                . '<p><small>' . $h($this->l('También puede desistir sin este formulario, desde el botón "Desistir del contrato aquí" de nuestra web o con cualquier otra declaración inequívoca.')) . '</small></p>';
-            $pdf->writeHTML($html, true, false, true, false, '');
+
+            $verde = [26, 107, 90];
+            $gris = [110, 110, 110];
+            $ancho = 174;
+            $pdf->setFormDefaultProp([
+                'lineWidth'   => 0.5,
+                'borderStyle' => 'solid',
+                'fillColor'   => [246, 249, 248],
+                'strokeColor' => [170, 190, 184],
+            ]);
+
+            // ---- Cabecera ----
+            $pdf->SetFillColor($verde[0], $verde[1], $verde[2]);
+            $pdf->Rect(0, 0, 210, 30, 'F');
+            $pdf->SetTextColor(255, 255, 255);
+            $pdf->SetFont('dejavusans', 'B', 18);
+            $pdf->SetXY(18, 8);
+            $pdf->Cell($ancho, 9, $this->l('Formulario de desistimiento'), 0, 1, 'L');
+            $pdf->SetFont('dejavusans', '', 9);
+            $pdf->SetX(18);
+            $pdf->Cell($ancho, 6, $this->l('Modelo del Anexo I, letra B, de la Directiva 2011/83/UE'), 0, 1, 'L');
+
+            // ---- Destinatario ----
+            $pdf->SetTextColor(40, 40, 40);
+            $pdf->SetXY(18, 38);
+            $pdf->SetFont('dejavusans', 'B', 9);
+            $pdf->SetTextColor($gris[0], $gris[1], $gris[2]);
+            $pdf->Cell($ancho, 5, Tools::strtoupper($this->l('A la atención de')), 0, 1);
+            $pdf->SetTextColor(40, 40, 40);
+            $pdf->SetFont('dejavusans', 'B', 12);
+            $pdf->SetX(18);
+            $pdf->Cell($ancho, 6, $d['tienda'], 0, 1);
+            $pdf->SetFont('dejavusans', '', 10);
+            if ($d['direccion'] !== '') {
+                $pdf->SetX(18);
+                $pdf->Cell($ancho, 5, $d['direccion'], 0, 1);
+            }
+            if ($d['email'] !== '') {
+                $pdf->SetX(18);
+                $pdf->Cell($ancho, 5, $d['email'], 0, 1);
+            }
+
+            $pdf->SetY($pdf->GetY() + 4);
+            $pdf->SetFont('dejavusans', 'I', 9);
+            $pdf->SetTextColor($gris[0], $gris[1], $gris[2]);
+            $pdf->MultiCell($ancho, 5, $this->l('Rellena este formulario solo si quieres desistir del contrato. Puedes completarlo en el ordenador y enviarlo por email, o imprimirlo y enviarlo por correo postal.'), 0, 'L');
+            $pdf->SetTextColor(40, 40, 40);
+
+            // Etiqueta + campo
+            $campo = function ($etiqueta, $nombre, $x, $y, $w, $h, $multilinea = false) use ($pdf) {
+                $pdf->SetFont('dejavusans', 'B', 8);
+                $pdf->SetTextColor(90, 90, 90);
+                $pdf->SetXY($x, $y);
+                $pdf->Cell($w, 4, $etiqueta, 0, 0, 'L');
+                $pdf->SetTextColor(40, 40, 40);
+                $pdf->SetFont('dejavusans', '', 10);
+                // Recuadro visible (también al imprimir) y campo rellenable encima
+                $pdf->SetDrawColor(170, 190, 184);
+                $pdf->SetFillColor(246, 249, 248);
+                $pdf->RoundedRect($x, $y + 4.5, $w, $h, 1.2, '1111', 'DF');
+                $pdf->TextField($nombre, $w, $h, ['multiline' => $multilinea, 'lineWidth' => 0, 'fillColor' => [246, 249, 248]], [], $x, $y + 4.5);
+            };
+
+            // ---- Declaración ----
+            $y = $pdf->GetY() + 5;
+            $pdf->SetFont('dejavusans', '', 10);
+            $pdf->SetXY(18, $y);
+            $pdf->MultiCell($ancho, 5, $this->l('Por la presente le comunico/comunicamos (*) que desisto de mi/desistimos de nuestro (*) contrato de venta del siguiente bien/prestación del siguiente servicio (*):'), 0, 'L');
+            $y = $pdf->GetY() + 1;
+            $pdf->SetDrawColor(170, 190, 184);
+            $pdf->SetFillColor(246, 249, 248);
+            $pdf->RoundedRect(18, $y, $ancho, 28, 1.2, '1111', 'DF');
+            $pdf->TextField('productos', $ancho, 28, ['multiline' => true, 'lineWidth' => 0, 'fillColor' => [246, 249, 248]], [], 18, $y);
+            $y += 33;
+
+            $col = ($ancho - 8) / 3;
+            $campo($this->l('Nº de pedido'), 'pedido', 18, $y, $col, 8);
+            $campo($this->l('Pedido el (*)'), 'fecha_pedido', 18 + $col + 4, $y, $col, 8);
+            $campo($this->l('Recibido el (*)'), 'fecha_recepcion', 18 + 2 * ($col + 4), $y, $col, 8);
+            $y += 18;
+
+            $campo($this->l('Nombre del consumidor o de los consumidores'), 'nombre', 18, $y, $ancho, 8);
+            $y += 18;
+            $campo($this->l('Domicilio del consumidor o de los consumidores'), 'domicilio', 18, $y, $ancho, 16, true);
+            $y += 26;
+            $campo($this->l('Email (para enviarte el acuse de recibo)'), 'email', 18, $y, $ancho, 8);
+            $y += 18;
+
+            $mitad = ($ancho - 6) / 2;
+            $campo($this->l('Firma (solo si lo presentas en papel)'), 'firma', 18, $y, $mitad, 22, true);
+            $campo($this->l('Fecha'), 'fecha', 18 + $mitad + 6, $y, $mitad, 8);
+            $y += 32;
+
+            // ---- Notas ----
+            $pdf->SetDrawColor(220, 220, 220);
+            $pdf->Line(18, $y, 18 + $ancho, $y);
+            $pdf->SetXY(18, $y + 3);
+            $pdf->SetFont('dejavusans', '', 8);
+            $pdf->SetTextColor($gris[0], $gris[1], $gris[2]);
+            $pdf->MultiCell($ancho, 4, '(*) ' . $this->l('Táchese lo que no proceda.'), 0, 'L');
+            $pdf->SetX(18);
+            $pdf->MultiCell($ancho, 4, sprintf($this->l('No es obligatorio usar este formulario: también puedes desistir con el botón "%s" de nuestra web o con cualquier otra declaración clara. Tienes %d días naturales desde el día siguiente a recibir el pedido.'), Configuration::get('JOSRA_DESIST_TEXTO_BOTON') ?: 'Desistir del contrato aquí', max(14, (int) Configuration::get('JOSRA_DESIST_DIAS'))), 0, 'L');
 
             return $pdf->Output('formulario_desistimiento.pdf', 'S');
         } catch (Exception $e) {
