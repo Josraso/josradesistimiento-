@@ -73,9 +73,10 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
 
         $nombre = isset($valores['nombre']) ? $valores['nombre'] : '';
         $email = isset($valores['email']) ? $valores['email'] : '';
-        $pedidos = [];
+        $pedidos = ['disponibles' => [], 'no_disponibles' => []];
+        $logueado = (bool) $this->context->customer->isLogged();
 
-        if ($this->context->customer->isLogged()) {
+        if ($logueado) {
             if ($nombre === '') {
                 $nombre = $this->context->customer->firstname . ' ' . $this->context->customer->lastname;
             }
@@ -94,7 +95,9 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
             'josra_referencia'              => $referencia,
             'josra_motivo_sel'              => isset($valores['motivo']) ? $valores['motivo'] : '',
             'josra_comentario'              => isset($valores['comentario']) ? $valores['comentario'] : '',
-            'josra_pedidos'                 => $pedidos,
+            'josra_logueado'                => $logueado,
+            'josra_pedidos'                 => $pedidos['disponibles'],
+            'josra_pedidos_no_disponibles'  => $pedidos['no_disponibles'],
             'josra_motivos'                 => $this->module->getMotivos($idLang),
             'josra_motivo_otro_obligatorio' => (bool) Configuration::get('JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO'),
             'josra_direccion_devolucion'    => Configuration::get('JOSRA_DESIST_DIRECCION_DEVOLUCION'),
@@ -142,9 +145,11 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
         }
 
         $motivos = $this->module->getMotivos((int) $this->context->language->id);
-        if ($valores['motivo'] === '' || !isset($motivos[$valores['motivo']])) {
-            $errores[] = $this->t('Selecciona un motivo.');
-        } elseif ($valores['motivo'] === 'otro'
+        // El motivo es opcional: el consumidor no tiene que justificar el desistimiento (art. 9.1)
+        if ($valores['motivo'] !== '' && !isset($motivos[$valores['motivo']])) {
+            $valores['motivo'] = '';
+        }
+        if ($valores['motivo'] === 'otro'
             && Configuration::get('JOSRA_DESIST_MOTIVO_OTRO_OBLIGATORIO')
             && $valores['comentario'] === ''
         ) {
@@ -429,14 +434,20 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
     /**
      * Pedidos del cliente con algún producto que todavía se pueda devolver.
      */
+    /**
+     * Pedidos recientes del cliente: los que aún tienen algo que devolver y,
+     * aparte, los que no, con el motivo (para explicárselo).
+     *
+     * @return array ['disponibles' => [...], 'no_disponibles' => [...]]
+     */
     private function getPedidosCliente($idCustomer)
     {
         $maxDias = max(14, (int) Configuration::get('JOSRA_DESIST_DIAS'));
         $ampliado = (int) Db::getInstance()->getValue(
             'SELECT MAX(`dias_ampliados`) FROM `' . _DB_PREFIX_ . 'josra_desistimiento_exclusion` WHERE `modo` = \'ampliar\''
         );
-        // Margen para pedidos que tardan en enviarse
-        $desde = date('Y-m-d H:i:s', strtotime('-' . (max($maxDias, $ampliado) + 60) . ' days'));
+        // Margen para pedidos que tardan en entregarse
+        $desde = date('Y-m-d H:i:s', strtotime('-' . (max($maxDias, $ampliado) + 90) . ' days'));
 
         $pedidos = Db::getInstance()->executeS(
             'SELECT o.`id_order`, o.`reference`, o.`date_add`, o.`total_paid_tax_incl`, o.`id_currency`
@@ -447,19 +458,40 @@ class JosradesistimientoDesistirModuleFrontController extends ModuleFrontControl
              LIMIT 30'
         );
 
-        $resultado = [];
+        $res = ['disponibles' => [], 'no_disponibles' => []];
         foreach ($pedidos ?: [] as $p) {
             $order = new Order((int) $p['id_order']);
-            $elegibilidad = $this->module->esPedidoElegible($order);
-            if (!$elegibilidad['elegible'] || $this->module->getUnidadesDisponibles($order) === 0) {
-                continue;
-            }
             $p['precio_formateado'] = $this->module->formatearPrecio($p['total_paid_tax_incl'], Currency::getCurrencyInstance((int) $p['id_currency']));
             $p['fecha'] = date('d/m/Y', strtotime($p['date_add']));
-            $resultado[] = $p;
+
+            $elegibilidad = $this->module->esPedidoElegible($order);
+            if (!$elegibilidad['elegible']) {
+                $p['motivo'] = $elegibilidad['motivo'];
+                $res['no_disponibles'][] = $p;
+                continue;
+            }
+
+            $fin = 0;
+            $unidades = 0;
+            $motivos = [];
+            foreach ($this->module->getLineasPedido($order) as $l) {
+                $unidades += $l['disponibles'];
+                if ($l['disponibles'] > 0) {
+                    $fin = max($fin, (int) $l['fin_ts']);
+                } elseif ($l['motivo_bloqueo'] !== '') {
+                    $motivos[$l['motivo_bloqueo']] = true;
+                }
+            }
+            if ($unidades > 0) {
+                $p['plazo'] = $fin ? date('d/m/Y', $fin) : '';
+                $res['disponibles'][] = $p;
+            } else {
+                $p['motivo'] = implode(' ', array_keys($motivos));
+                $res['no_disponibles'][] = $p;
+            }
         }
 
-        return $resultado;
+        return $res;
     }
 
     /**

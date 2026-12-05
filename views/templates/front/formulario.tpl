@@ -51,6 +51,36 @@
     </div>
   {/if}
 
+  {if $josra_logueado && !$josra_pedidos}
+    <div class="alert alert-warning josra-sin-pedidos">
+      <p><strong>{l s='Ahora mismo no tienes ningún pedido del que puedas desistir.' mod='josradesistimiento'}</strong></p>
+      <p>{l s='El plazo ha terminado, los productos no admiten desistimiento o ya los incluiste en otra solicitud.' mod='josradesistimiento'}</p>
+    </div>
+    {if $josra_pedidos_no_disponibles}
+      <table class="table table-striped table-bordered">
+        <thead class="thead-default">
+          <tr>
+            <th>{l s='Pedido' mod='josradesistimiento'}</th>
+            <th>{l s='Fecha' mod='josradesistimiento'}</th>
+            <th>{l s='Por qué no se puede' mod='josradesistimiento'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {foreach $josra_pedidos_no_disponibles as $pedido}
+            <tr>
+              <td>{$pedido.reference|escape:'html':'UTF-8'}</td>
+              <td>{$pedido.fecha|escape:'html':'UTF-8'}</td>
+              <td>{$pedido.motivo|escape:'html':'UTF-8'}</td>
+            </tr>
+          {/foreach}
+        </tbody>
+      </table>
+    {/if}
+    <p>
+      <a href="{$josra_url_seguimiento|escape:'html':'UTF-8'}" class="btn btn-secondary">{l s='Ver mis solicitudes de desistimiento' mod='josradesistimiento'}</a>
+      <a href="{$urls.pages.contact}" class="btn btn-secondary">{l s='Contactar con la tienda' mod='josradesistimiento'}</a>
+    </p>
+  {else}
   <form method="post" action="{$josra_action_url|escape:'html':'UTF-8'}" id="josra-form-desistimiento" novalidate>
     <input type="hidden" name="action" value="enviar">
     <input type="hidden" name="token" value="{$josra_token|escape:'html':'UTF-8'}">
@@ -69,18 +99,25 @@
     </div>
 
     <div class="form-group">
-      <label for="josra_referencia" class="required">{l s='Pedido' mod='josradesistimiento'}</label>
-      {if $josra_pedidos && count($josra_pedidos) > 0}
-        <select id="josra_referencia" name="josra_referencia" class="form-control custom-select" required>
-          <option value="">{l s='-- Elige el pedido --' mod='josradesistimiento'}</option>
+      {if $josra_pedidos}
+        <label class="required">{l s='¿De qué pedido quieres desistir?' mod='josradesistimiento'}</label>
+        <div class="josra-lista-pedidos" id="josra_referencia">
           {foreach $josra_pedidos as $pedido}
-            <option value="{$pedido.reference|escape:'html':'UTF-8'}"{if $pedido.reference == $josra_referencia} selected{/if}>
-              {$pedido.reference|escape:'html':'UTF-8'} — {$pedido.fecha|escape:'html':'UTF-8'} — {$pedido.precio_formateado|escape:'html':'UTF-8'}
-            </option>
+            <label class="josra-pedido-opcion">
+              <input type="radio" name="josra_referencia" value="{$pedido.reference|escape:'html':'UTF-8'}"
+                     {if $pedido.reference == $josra_referencia || count($josra_pedidos) == 1}checked{/if} required>
+              <span>
+                <strong>{$pedido.reference|escape:'html':'UTF-8'}</strong> — {$pedido.fecha|escape:'html':'UTF-8'} — {$pedido.precio_formateado|escape:'html':'UTF-8'}<br>
+                <small class="text-muted">
+                  {if $pedido.plazo}{l s='Puedes desistir hasta el' mod='josradesistimiento'} {$pedido.plazo|escape:'html':'UTF-8'}{else}{l s='Aún no consta la entrega: puedes desistir ya.' mod='josradesistimiento'}{/if}
+                </small>
+              </span>
+            </label>
           {/foreach}
-        </select>
-        <small class="form-text text-muted">{l s='Solo salen los pedidos en los que aún te queda algún producto por devolver dentro de plazo.' mod='josradesistimiento'}</small>
+        </div>
+        <small class="form-text text-muted">{l s='Solo salen los pedidos en los que aún te queda algún producto por devolver dentro de plazo. En el siguiente paso eliges los productos.' mod='josradesistimiento'}</small>
       {else}
+        <label for="josra_referencia" class="required">{l s='Referencia del pedido' mod='josradesistimiento'}</label>
         <input type="text" id="josra_referencia" name="josra_referencia" class="form-control" required maxlength="64"
                value="{$josra_referencia|escape:'html':'UTF-8'}">
         <small class="form-text text-muted">{l s='La encontrarás en el correo de confirmación del pedido.' mod='josradesistimiento'}</small>
@@ -88,10 +125,10 @@
     </div>
 
     <div class="form-group">
-      <label for="josra_motivo" class="required">{l s='Motivo' mod='josradesistimiento'}</label>
+      <label for="josra_motivo">{l s='Motivo (opcional)' mod='josradesistimiento'}</label>
       <select id="josra_motivo" name="josra_motivo" class="form-control custom-select"
-              data-otro-obligatorio="{if $josra_motivo_otro_obligatorio}1{else}0{/if}" required>
-        <option value="">{l s='-- Elige un motivo --' mod='josradesistimiento'}</option>
+              data-otro-obligatorio="{if $josra_motivo_otro_obligatorio}1{else}0{/if}">
+        <option value="">{l s='Prefiero no indicarlo' mod='josradesistimiento'}</option>
         {foreach $josra_motivos as $key => $label}
           <option value="{$key|escape:'html':'UTF-8'}"{if $key == $josra_motivo_sel} selected{/if}>{$label|escape:'html':'UTF-8'}</option>
         {/foreach}
@@ -119,5 +156,6 @@
       <a href="{$urls.pages.index}" class="btn btn-secondary josra-btn-cancelar">{l s='Volver a la tienda' mod='josradesistimiento'}</a>
     </div>
   </form>
+  {/if}
 </div>
 {/block}

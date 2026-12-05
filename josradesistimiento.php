@@ -29,7 +29,7 @@ class Josradesistimiento extends Module
     {
         $this->name          = 'josradesistimiento';
         $this->tab           = 'front_office_features';
-        $this->version       = '1.5.0';
+        $this->version       = '1.5.1';
         $this->author        = 'josra';
         $this->need_instance = 0;
         $this->bootstrap     = true;
@@ -714,6 +714,9 @@ class Josradesistimiento extends Module
 
     public function getMotivoLabel($clave, $idLang = null)
     {
+        if ((string) $clave === '') {
+            return $this->l('No indicado');
+        }
         $motivos = $this->getMotivos($idLang);
 
         return isset($motivos[$clave]) ? $motivos[$clave] : $clave;

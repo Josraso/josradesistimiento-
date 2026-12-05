@@ -1,5 +1,12 @@
 # Changelog — josradesistimiento
 
+## 1.5.1 — 2026-12-05
+
+**Cambios**
+- El motivo es opcional (el consumidor no tiene que justificar el desistimiento). La primera opción es "Prefiero no indicarlo"; solo si elige "Otro motivo" y lo tienes configurado se le pide el detalle. En el back-office sale como "No indicado".
+- Con la sesión iniciada, el formulario muestra directamente los pedidos de los que se puede desistir, con la fecha límite de cada uno; si solo hay uno, ya viene marcado. Ya no hay que escribir la referencia.
+- Si el cliente con sesión no tiene ningún pedido del que desistir, en vez del formulario ve un aviso y la lista de sus pedidos recientes con el motivo de cada uno (plazo terminado, producto exento, ya solicitado...), con enlaces a sus solicitudes y a contacto.
+
 ## 1.5.0 — 2026-12-05
 
 **Nuevo**

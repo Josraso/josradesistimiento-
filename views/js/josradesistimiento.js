@@ -57,7 +57,7 @@
     var errores = 0;
     var nombre = form.querySelector('#josra_nombre');
     var email = form.querySelector('#josra_email');
-    var ref = form.querySelector('#josra_referencia');
+    var ref = form.querySelector('input#josra_referencia');
     var motivo = form.querySelector('#josra_motivo');
     var comentario = form.querySelector('#josra_comentario');
 
@@ -71,14 +71,18 @@
       marcarError(email, 'Introduce un email válido.');
       errores++;
     }
-    if (ref && ref.value.trim() === '') {
+    var radiosPedido = form.querySelectorAll('input[type="radio"][name="josra_referencia"]');
+    if (radiosPedido.length) {
+      if (!form.querySelector('input[type="radio"][name="josra_referencia"]:checked')) {
+        marcarError(form.querySelector('#josra_referencia'), 'Elige el pedido.');
+        errores++;
+      }
+    } else if (ref && ref.value.trim() === '') {
       marcarError(ref, 'Indica el pedido.');
       errores++;
     }
-    if (motivo && motivo.value === '') {
-      marcarError(motivo, 'Elige un motivo.');
-      errores++;
-    } else if (
+    // El motivo es opcional; solo "Otro motivo" puede pedir detalle
+    if (
       motivo &&
       motivo.value === 'otro' &&
       motivo.getAttribute('data-otro-obligatorio') === '1' &&
